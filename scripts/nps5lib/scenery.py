@@ -573,6 +573,51 @@ def read_source(path, reader=None):
     return reader.read(*m)
 
 
+def _pkg_ident(reader, m):
+    """Identity of one package-backed file for the source cache: its path and size in the package and the package file's own path, size
+    and mtime (a package is never rewritten in place; another game version is another file)."""
+    pkg = reader.cfg["pkg"]
+    st = os.stat(pkg)
+    return dict(pkg=os.path.abspath(pkg), pkg_size=st.st_size, pkg_mtime_ns=st.st_mtime_ns, pkg_path=m[0], size=m[1])
+
+
+def read_source_cached(path, reader, cache_path):
+    """read_source() with a local copy of a package-backed file (the live keys stage every level file of the table on each key press;
+    without the copy each press re-reads hundreds of MB through the helper while the game streams from the same package). The copy
+    is used only when its identity (_pkg_ident) and the sha256 noted beside it both match; anything else re-reads through the helper.
+    A real file or a missing stub never uses the cache. The copy only feeds the same src= sha256 check as a direct read."""
+    if os.path.isfile(path) or reader is None or cache_path is None:
+        return read_source(path, reader)
+    m = stub_manifest(path)
+    if not m:
+        return read_source(path, reader)
+    try:
+        ident = _pkg_ident(reader, m)
+    except OSError:
+        return read_source(path, reader)
+    side = cache_path + ".id.json"
+    try:
+        note = json.loads(_read(side))
+        if note.get("ident") == ident:
+            data = _read(cache_path)
+            if len(data) == m[1] and sha256_bytes(data) == note.get("sha256"):
+                return data
+    except (OSError, ValueError, AttributeError):
+        pass
+    data = reader.read(*m)
+    try:
+        _atomic_write(cache_path, data)
+        _atomic_write(side, json.dumps(dict(ident=ident, sha256=sha256_bytes(data)), sort_keys=True).encode())
+    except OSError:
+        pass                                                 # a full disk only costs the next read
+    return data
+
+
+def source_cache_dir(scratch, tid):
+    """<scratch>/scenery/<id>/src: beside the live folder and the variants, never inside a mounted folder."""
+    return os.path.join(scratch, "scenery", tid, "src")
+
+
 def _atomic_write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".tmp-")
@@ -678,7 +723,7 @@ def _generate(app0, scratch, tid, preset, rows, fixes, reader):
         dst = os.path.join(base, rel)
         src_path = os.path.join(app0, rel)
         try:
-            data = read_source(src_path, reader)
+            data = read_source_cached(src_path, reader, os.path.join(source_cache_dir(scratch, tid), rel) if reader else None)
         except OSError as e:
             _drop(dst); msg = "%s: source not readable (%s)" % (label, e.strerror or e); errors.append(msg); lines.append("WARNING: " + msg); continue
         got = sha256_bytes(data)

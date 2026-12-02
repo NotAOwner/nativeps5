@@ -325,6 +325,46 @@ class PackageBacked(unittest.TestCase):
         base, lines = S.generate(self.app0, self.scratch, "PPSA00001", "flowers", [row], [], self.cfg)
         self.assertLess(open(os.path.join(base, rel), "rb").read().count(b"<LevelObject>"), data.count(b"<LevelObject>"))
 
+    # Source cache (live keys stage every file of the table on each press): a package-backed source is read through the helper once.
+    def _gen(self, preset="full", cfg=None):
+        return S.generate(self.app0, self.scratch, "PPSA00001", preset, [], [fix(self.src)], cfg or self.cfg)
+
+    def _cached(self):
+        return os.path.join(S.source_cache_dir(self.scratch, "PPSA00001"), self.rel)
+
+    def test_source_cache_written_once_then_used_without_the_helper(self):
+        self._gen()
+        self.assertEqual(open(self._cached(), "rb").read(), self.data)
+        self.assertFalse(self._cached().startswith(S.overlay_dir(self.scratch, "PPSA00001", "full", True) + os.sep))  # not in a mounted folder
+        dead = dict(self.cfg, helper=os.path.join(self.d, "nope"))                     # no helper at all: the copy serves the read
+        base, lines = S.generate(self.app0, self.scratch, "PPSA00001", "full", [], [fix(self.src)], dead)
+        self.assertIn("reused", lines[0])
+        os.remove(os.path.join(base, self.rel))                                         # regenerate from the copy, still no helper
+        base, lines = S.generate(self.app0, self.scratch, "PPSA00001", "full", [], [fix(self.src)], dead)
+        self.assertEqual(open(os.path.join(base, self.rel), "rb").read(), S.apply_fix(self.data, fix(self.src)))
+
+    def test_source_cache_with_wrong_bytes_is_not_used(self):
+        self._gen(); open(self._cached(), "wb").write(b"x" * len(self.data))           # same size, other bytes
+        base, lines = self._gen()
+        self.assertEqual(open(self._cached(), "rb").read(), self.data)                  # re-read through the helper, copy repaired
+        self.assertEqual(open(os.path.join(base, self.rel), "rb").read(), S.apply_fix(self.data, fix(self.src)))
+        dead = dict(self.cfg, helper=os.path.join(self.d, "nope"))
+        open(self._cached(), "wb").write(b"x" * len(self.data))
+        with self.assertRaises(S.Skip): S.generate(self.app0, self.scratch, "PPSA00001", "full", [], [fix(self.src)], dead)
+
+    def test_source_cache_keyed_by_the_package_file(self):
+        self._gen()
+        other = level([gate(9, delay="0.7")]); os.replace(os.path.join(self.pkg, self.rel), os.path.join(self.d, "old"))
+        open(os.path.join(self.pkg, self.rel), "wb").write(other + b" " * (len(self.data) - len(other)) if len(other) < len(self.data) else other[:len(self.data)])
+        os.utime(self.pkg, ns=(1, 1))                                                    # "another package": its mtime changed
+        with self.assertRaises(S.Skip) as e: self._gen()                                # the new bytes are read and refused by src=
+        self.assertIn("not the file this setting was made for", str(e.exception))
+
+    def test_real_file_never_uses_the_source_cache(self):
+        other = level([gate(9)]); open(os.path.join(self.app0, self.rel), "wb").write(other)
+        S.generate(self.app0, self.scratch, "PPSA00001", "full", [], [fix(S.sha256_bytes(other))], self.cfg)
+        self.assertFalse(os.path.exists(self._cached()))
+
     def test_launch_with_the_titles_package_words(self):
         w = Wiring(); w.setUp(); os.remove(os.path.join(w.app0, w.rel))
         os.makedirs(os.path.dirname(os.path.join(self.pkg, w.rel)), exist_ok=True); open(os.path.join(self.pkg, w.rel), "wb").write(w.data)
