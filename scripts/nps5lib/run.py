@@ -596,7 +596,9 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
     if dry:
         plan.put("NPS5_OVERLAY_DIR", target, "scenery")
         if keys: _scenery_key_words(plan, sc, scratch, p.id)
-        plan.warnings.append("scenery: %s (dry run: not generated%s)" % (what, "; combined with " + user if user else "")); return
+        plan.warnings.append("scenery: %s (dry run: not generated%s)" % (what, "; combined with " + user if user else ""))
+        if keys: plan.warnings.append("scenery: %s" % sc.keys_note(skips))
+        return
     try:
         if keys:
             mask = sc.preset_mask(sets, setting)

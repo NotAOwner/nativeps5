@@ -209,6 +209,7 @@ class Keys(Base):
         t, opts = run.parse_args(["PPSA00001", "--scenery-keys", "on", "--dry-run"])
         pl = run.compose(t, opts, dict(self.env)); self.assertEqual(pl.env["KYTY_SCENE_KEYS"], "1")
         self.assertFalse(os.path.exists(os.path.join(self.scratch, "scenery")))
+        self.assertTrue(any("1 instant shader-pair rows" in w for w in pl.warnings))     # counted before the launch (the profile's drawskip row)
 
     def test_players_own_overlay_wins_and_links_stay_live(self):
         uo = os.path.join(self.d, "uo"); os.makedirs(os.path.join(uo, "data", "x")); wr(os.path.join(uo, "data", "x", "mine.txt"), "m")
