@@ -2351,7 +2351,7 @@ NPS5_SAVEDATA_DIR	ps5recomp		pkg/runtime/modules/libSceSaveData/ps4_savedata.c
 NPS5_SAVEDATA_PREPARE_RW	ps5recomp		pkg/runtime/modules/libSceSaveData/ps4_savedata.c
 NPS5_SAVEDATA_TRACE	ps5recomp		pkg/runtime/modules/libSceSaveData/ps4_savedata.c
 NPS5_SCENERY	nativeps5	`full` (default) | `reduced` | `minimal` | `balanced` | `performance` | `custom:<cat>[+<cat>...]`: the player's scenery setting, read by `nps5 run` (same as --scenery); thins level objects the profile has rows for through an overlay folder	scripts/nps5lib/run.py
-NPS5_SCENERY_EXTRA	nativeps5	local file of extra `scenery` / `sceneryset` / `drawskip` rows (same grammar as the profile; levels nobody has validated yet)	scripts/nps5lib/run.py
+NPS5_SCENERY_EXTRA	nativeps5	local file (or a `:` list of files, read in order) of extra `scenery` / `sceneryset` / `drawskip` rows (same grammar as the profile; levels nobody has validated yet)	scripts/nps5lib/run.py
 NPS5_SCENERY_KEYS	nativeps5	`1` / `on` = the scenery hotkeys (same as --scenery-keys on; Kyty only; default off)	scripts/nps5lib/run.py
 NPS5_SCENE_OPEN_KEY	nativeps5		games/game.py
 NPS5_SCENE_OPEN_KEY	ps5recomp		pkg/runtime/kernel/vfs/ps4_vfs.c

@@ -845,18 +845,47 @@ def keys_note(skips):
             "(no instant rows ship: Kyty's \"0 shader pairs active\" is expected)")
 
 
+KYTY_MAX_LEVELS = 64       # Kyty sceneSkip.h kMaxLevels: `level` lines past this many are counted as bad lines and ignored
+KYTY_MAX_PAIRS = 64        # Kyty sceneSkip.h kMaxPairs: `skip` rows per scene past this many are dropped
+
+
 def write_skip_table(path, presets, start, skips=(), rows=()):
     """The table Kyty reads (KYTY_SCENE_SKIP_FILE; atomic). presets = [(name, {cat: keep})] in the preset-key (5) cycle order (full is implicit first),
     start = the launch mask, skips = parsed `drawskip` rows. Lines (tab separated):
       preset <name> <cat=keep,...>      start <cat=keep,...>      skip <level> <cat+cat> <vs hash16> <ps hash16 or ->
-      level <level> <cat=instant|entry|both,...>   (help panel, key 4; from the category `rows` and the drawskip rows; levels sorted, categories in CATS order)"""
+      level <level> <cat=instant|entry|both,...>   (help panel, key 4; from the category `rows` and the drawskip rows; levels sorted, categories in CATS order)
+    Kyty keeps at most KYTY_MAX_LEVELS `level` lines (the rest were "bad lines": 34 of 98 levels in the 01.019 playtest) and KYTY_MAX_PAIRS `skip`
+    rows per level, so the writer never writes more: the levels with the most category + drawskip rows keep their help line (ties by name), the
+    others still switch (the keys repoint the level files of every level; `skip` rows need no `level` line) but their 4 panel says n/a.
+    Returns dict(levels=<written>, left_out=[levels without a help line], dropped=[(level, n) skip rows over the limit])."""
     out = ["# nps5 scenery table: read by Kyty (KYTY_SCENE_SKIP_FILE)"]
     out += ["preset\t%s\t%s" % (n, mask_text(m)) for n, m in presets]
     out.append("start\t" + mask_text(start))
-    out += ["skip\t%s\t%s\t%s\t%s" % (k["level"], "+".join(k["cats"]), k["vs"], k["ps"] or "-") for k in skips]
-    hows = level_hows(rows, skips)
-    out += ["level\t%s\t%s" % (lv, ",".join("%s=%s" % (c, hows[lv][c]) for c in CATS if c in hows[lv])) for lv in sorted(hows)]
+    per, kept, dropped = collections.Counter(), [], collections.Counter()
+    for k in skips:
+        if per[k["level"]] >= KYTY_MAX_PAIRS:
+            dropped[k["level"]] += 1; continue
+        per[k["level"]] += 1; kept.append(k)
+    out += ["skip\t%s\t%s\t%s\t%s" % (k["level"], "+".join(k["cats"]), k["vs"], k["ps"] or "-") for k in kept]
+    hows = level_hows(rows, kept)
+    weight = collections.Counter(r["level"] for r in rows if r.get("cat")) + per
+    ranked = sorted(hows, key=lambda lv: (-weight[lv], lv))
+    keep = set(ranked[:KYTY_MAX_LEVELS])
+    out += ["level\t%s\t%s" % (lv, ",".join("%s=%s" % (c, hows[lv][c]) for c in CATS if c in hows[lv])) for lv in sorted(keep)]
     _atomic_write(path, ("\n".join(out) + "\n").encode())
+    return dict(levels=len(keep), left_out=sorted(set(hows) - keep), dropped=sorted(dropped.items()))
+
+
+def table_note(res):
+    """Launch lines for write_skip_table's result (empty when everything fit). Pure."""
+    out = []
+    if res["left_out"]:
+        out.append("help panel (key 4) lists %d of %d levels (Kyty limit %d); the keys still switch the other %d: %s" % (
+            res["levels"], res["levels"] + len(res["left_out"]), KYTY_MAX_LEVELS, len(res["left_out"]), " ".join(res["left_out"])))
+    if res["dropped"]:
+        out.append("WARNING: %d drawskip rows over Kyty's %d per level left out: %s" % (
+            sum(n for _, n in res["dropped"]), KYTY_MAX_PAIRS, " ".join("%s(%d)" % x for x in res["dropped"])))
+    return out
 
 
 class Live:

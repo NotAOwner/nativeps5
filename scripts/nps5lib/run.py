@@ -15,7 +15,7 @@ has `scenery` rows for: a copy of your own level files is generated under <scrat
 Combined with your own NPS5_OVERLAY_DIR (your file wins on the same path).
 --scenery-keys on  (NPS5_SCENERY_KEYS=1; default off; Kyty only) hotkeys on the number row: 4 help panel, 5 preset cycle, 6 flowers, 7 grass, 8 small moss, 9 other
 decoration (digits, not F keys: macOS intercepts those): the overlay becomes a folder of links the launcher repoints when a key is pressed; the level-data part applies when the level
-is entered again, the instant draw skip (profile `drawskip` rows) on the next frame. NPS5_SCENERY_EXTRA=<file>: local-only extra rows.
+is entered again, the instant draw skip (profile `drawskip` rows) on the next frame. NPS5_SCENERY_EXTRA=<file>[:<file>...]: local-only extra rows.
 --play  a person playing at the keyboard, not a test: sound on, no --until target and no early stop by the watcher, up
 to 7200 s (the default) without NPS5_RUN_REASON. Every other safety rule stays. Not for scripts or agents: the 180 s cap
 is what bounds an unattended run.
@@ -503,22 +503,29 @@ def build_patched(sel, p, environ, runner=None):
         raise Refuse("nps5 patch failed (rc %d); nothing was run" % rc, 78)
 
 
-def _extra_rows(path):
-    """NPS5_SCENERY_EXTRA=<file>: local-only `scenery` / `sceneryset` / `drawskip` rows (same grammar as the profile), added to the title's.
-    The rows of levels nobody has validated live here until they are reviewed; the public profile never carries them."""
+def _extra_rows(spec):
+    """NPS5_SCENERY_EXTRA=<file>[:<file>...]: local-only `scenery` / `sceneryset` / `drawskip` rows (same grammar as the profile), added to the
+    title's. A list (os.pathsep, `:` on macOS) is read in order, e.g. the category rows file and a separate drawskip rows file; empty entries are
+    ignored and a file named twice is read once. The rows of levels nobody has validated live here until they are reviewed; the public profile
+    never carries them."""
     out = {"scenery": [], "sceneryset": [], "drawskip": []}
-    try:
-        with open(path) as f:
-            for n, ln in enumerate(f, 1):
-                ln = ln.rstrip("\n")
-                if not ln.strip() or ln.lstrip().startswith("#"):
-                    continue
-                c = ln.split("\t")
-                if c[0] not in out:
-                    raise Refuse("NPS5_SCENERY_EXTRA %s:%d: only scenery, sceneryset and drawskip rows (got %r)" % (path, n, c[0]), 78)
-                out[c[0]].append(c[1:])
-    except OSError as e:
-        raise Refuse("NPS5_SCENERY_EXTRA %s: %s" % (path, e.strerror or e), 78)
+    seen = set()
+    for path in spec.split(os.pathsep):
+        if not path.strip() or path in seen:
+            continue
+        seen.add(path)
+        try:
+            with open(path) as f:
+                for n, ln in enumerate(f, 1):
+                    ln = ln.rstrip("\n")
+                    if not ln.strip() or ln.lstrip().startswith("#"):
+                        continue
+                    c = ln.split("\t")
+                    if c[0] not in out:
+                        raise Refuse("NPS5_SCENERY_EXTRA %s:%d: only scenery, sceneryset and drawskip rows (got %r)" % (path, n, c[0]), 78)
+                    out[c[0]].append(c[1:])
+        except OSError as e:
+            raise Refuse("NPS5_SCENERY_EXTRA %s: %s" % (path, e.strerror or e), 78)
     return out
 
 
@@ -596,7 +603,7 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
             _, lines = live.repoint(mask)
             lines = ["%s: live links for %d files, start mask %s" % (p.id, len(live.items), sc.mask_text(mask)), sc.keys_note(skips)] + live.warnings + lines
             cycle = [(x["preset"], dict(x["cats"])) for x in sets if x["preset"] in ("balanced", "performance")]
-            sc.write_skip_table(_scene_paths(sc, scratch, p.id)[1], cycle, {c: mask.get(c, 100) for c in sc.CATS}, skips, catrows)
+            lines += sc.table_note(sc.write_skip_table(_scene_paths(sc, scratch, p.id)[1], cycle, {c: mask.get(c, 100) for c in sc.CATS}, skips, catrows))
         else:
             target, lines = sc.generate(app0, scratch, p.id, name if rows else "full", rows, fixes, sc.pkg_settings(plan.env))
         if user:

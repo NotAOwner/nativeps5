@@ -115,6 +115,20 @@ class Settings(Base):
         with self.assertRaises(run.Refuse): self.plan(["--scenery", "balanced"], env={"NPS5_SCENERY_EXTRA": os.path.join(self.d, "none.tsv")})
 
 
+    def test_extra_rows_take_a_list_of_files_in_order(self):
+        # the category rows and the drawskip rows can live in two files (NPS5_SCENERY_EXTRA=a.tsv:b.tsv); empty entries and repeats are ignored
+        a, b = os.path.join(self.d, "a.tsv"), os.path.join(self.d, "b.tsv")
+        wr(a, "sceneryset\tbalanced\tgrass=50\n"); wr(b, "# drawskip only\ndrawskip\tlv\tgrass\tvs=%s\tps=-\n" % ("b" * 16))
+        x = run._extra_rows(a + os.pathsep + os.pathsep + b + os.pathsep + a)
+        self.assertEqual(x["sceneryset"], [["balanced", "grass=50"]]); self.assertEqual(x["drawskip"], [["lv", "grass", "vs=" + "b" * 16, "ps=-"]])
+        self.assertEqual(run._extra_rows(a)["drawskip"], [])
+        pl = self.plan(["--scenery-keys", "on"], env={"NPS5_SCENERY_EXTRA": a + os.pathsep + b})
+        tb = open(pl.env["KYTY_SCENE_SKIP_FILE"]).read().splitlines()
+        self.assertIn("skip\tlv\tgrass\t%s\t-" % ("b" * 16), tb)
+        self.assertTrue(any("instant shader-pair rows" in w for w in pl.warnings))
+        with self.assertRaises(run.Refuse): run._extra_rows(a + os.pathsep + os.path.join(self.d, "none.tsv"))
+
+
 class Keys(Base):
     def live_target(self, pl, rel="level.lvx"):
         return os.path.realpath(os.path.join(pl.env["NPS5_OVERLAY_DIR"], S.LEVELS_REL % "lv", rel))
@@ -160,6 +174,28 @@ class Keys(Base):
         self.assertEqual([l for l in tb if l.startswith("level")], ["level\tl1\tflowers=entry,moss=entry", "level\tl2\tother=entry", "level\tl3\tflowers=instant"])
         S.write_skip_table(path, [], {c: 100 for c in S.CATS})
         self.assertFalse([l for l in open(path).read().splitlines() if l.startswith("level")])
+
+    def test_table_never_exceeds_kytys_limits(self):
+        # 01.019 playtest: 98 `level` lines, Kyty keeps 64 and counted 34 "bad lines". The writer keeps the 64 levels with the most rows.
+        pr = lambda lv, cat: S.parse_row([lv, cat, "src=" + "0" * 64, "class=bg", "drop=" + KEY_F])
+        sk = lambda lv, i: S.parse_skip([lv, "grass", "vs=%016x" % (i + 1), "ps=-"])
+        rows = [pr("lv%03d" % i, "flowers") for i in range(98)] + [pr("lv097", "grass"), pr("lv050", "moss")]
+        skips = [sk("lv000", i) for i in range(S.KYTY_MAX_PAIRS + 3)]
+        path = os.path.join(self.d, "t.tsv")
+        res = S.write_skip_table(path, [], {c: 100 for c in S.CATS}, skips, rows)
+        tb = open(path).read().splitlines()
+        lv = [l.split("\t")[1] for l in tb if l.startswith("level\t")]
+        self.assertEqual(len(lv), S.KYTY_MAX_LEVELS); self.assertEqual(lv, sorted(lv))
+        self.assertIn("lv000", lv); self.assertIn("lv097", lv); self.assertIn("lv050", lv)      # most rows first (skip rows count too)
+        self.assertEqual(len(res["left_out"]), 98 - S.KYTY_MAX_LEVELS); self.assertNotIn("lv097", res["left_out"])
+        self.assertEqual(sum(l.startswith("skip\t") for l in tb), S.KYTY_MAX_PAIRS); self.assertEqual(res["dropped"], [("lv000", 3)])
+        note = S.table_note(res)
+        self.assertIn("64 of 98 levels", note[0]); self.assertIn("3 drawskip rows", note[1])
+        # every line is one Kyty's parser takes (sceneSkip.h ParseTable rules, mirrored)
+        for l in tb[1:]:
+            f = l.split("\t")
+            self.assertIn((f[0], len(f)), {("start", 2), ("skip", 5), ("level", 3), ("preset", 3)})
+        self.assertEqual(S.table_note(S.write_skip_table(path, [], {c: 100 for c in S.CATS}, [], rows[:3])), [])
 
     def test_keys_need_kyty_and_category_rows(self):
         pl = self.plan(["--scenery-keys", "on", "--gpu", "anyps5"])
