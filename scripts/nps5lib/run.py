@@ -1607,7 +1607,7 @@ def execute(plan, opts, environ, queue_factory=Queue, popen=subprocess.Popen, ha
             with open(rj["logs"]["out"], "w") as of:
                 sw = None
                 if plan.live:                      # the scenery keys: repoint the live links when Kyty writes a new state (v1.4.4 fix: was never started)
-                    sw = _scenery().Watcher(plan.live[0], plan.live[1]).start()
+                    sw = _scenery().Watcher(plan.live[0], plan.live[1], scene=_scenery().SceneLog(rj["logs"]["err"])).start()
                 pr = popen(command_line(plan, tmo), env=env, cwd=os.path.join(plan.run_dir, "frames"), stdout=of, stderr=ef, stdin=subprocess.DEVNULL)
                 fp = footprint(pr.pid).start() if isinstance(getattr(pr, "pid", None), int) else None
                 mism = []

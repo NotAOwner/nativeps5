@@ -863,12 +863,15 @@ class Exec(unittest.TestCase):
         # v1.4.4 fix: plan.live was set but execute() never started the watcher, so key presses never repointed the level files
         seen = []
         class W:
-            def __init__(self, live, state): seen.append(("init", live, state))
+            def __init__(self, live, state, scene=None): seen.append(("init", live, state, scene.path))
             def start(self): seen.append("start"); return self
             def stop(self): seen.append("stop")
-        class S: Watcher = W
+        class SL:
+            def __init__(self, path): self.path = path
+        class S: Watcher = W; SceneLog = SL
         self.assertEqual(self._exec_with_scenery(S, ("LIVE", "/x/live.state")), 0)
-        self.assertEqual(seen, [("init", "LIVE", "/x/live.state"), "start", "stop"])
+        # the watcher follows the loaded level through the child's stderr log (its files are held while it is loaded)
+        self.assertEqual(seen, [("init", "LIVE", "/x/live.state", os.path.join(self.plan_.run_dir, "run.err")), "start", "stop"])
 
     def test_no_scenery_watcher_without_keys(self):
         class S:

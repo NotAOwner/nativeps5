@@ -310,6 +310,43 @@ class LiveWatch(Base):
         pl, live, state = self.make(); wr(state, "seq=9\nflowers=0\n"); w = S.Watcher(live, state, lambda m: None, interval=5).start(); w.stop()
         self.assertFalse(os.path.exists(state))
 
+    def test_the_loaded_level_keeps_its_files_until_it_is_left(self):
+        pl, live, _ = self.make()
+        before = os.readlink(self.link(live))
+        ch, _ = live.repoint({"flowers": 0}, hold=("lv",)); self.assertEqual(ch, 0)
+        self.assertEqual(os.readlink(self.link(live)), before); self.assertEqual(self.n(live), 1 + 20)       # nothing changed under it
+        self.assertEqual(live.release("lv"), 0); self.assertEqual(self.n(live), 1 + 20)                    # still in it: still held
+        self.assertEqual(live.release(None), 2); self.assertEqual(self.n(live), 1 + 10); self.assertEqual(live.held, {})
+        live.repoint({}, hold=("other_level",)); self.assertEqual(self.n(live), 1 + 20)                     # another level loaded: lv switches
+
+    def test_a_later_press_in_another_level_stages_the_held_level(self):
+        pl, live, _ = self.make()
+        live.repoint({"flowers": 0}, hold=("lv",)); live.repoint({"flowers": 0, "grass": 0}, hold=("hub",))
+        self.assertEqual(self.n(live), 1); self.assertEqual(live.held, {})
+
+    def test_scene_log_follows_kytys_scene_lines_incrementally(self):
+        d = tempfile.mkdtemp(); err = os.path.join(d, "run.err"); sl = S.SceneLog(err)
+        self.assertIsNone(sl())                                                                           # no log yet
+        wr(err, "boot\n[scenery] scene lv: 3 shader pairs active (F G M O)\n"); self.assertEqual(sl(), "lv")
+        with open(err, "a") as f: f.write("[scenery] scene -: 0 shader pai")                            # half a line: not yet
+        self.assertEqual(sl(), "lv")
+        with open(err, "a") as f: f.write("rs active ()\n")
+        self.assertIsNone(sl())
+        with open(err, "a") as f: f.write("noise [scenery] scene hub: 0 shader pairs active ()\nmore\n")
+        self.assertEqual(sl(), "hub")
+
+    def test_watcher_holds_the_loaded_level_then_stages_it_when_left(self):
+        pl, live, state = self.make(); logs = []; cur = ["lv"]
+        w = S.Watcher(live, state, logs.append, scene=lambda: cur[0])
+        wr(state, "seq=1\nflowers=0\n"); self.assertEqual(w.poll()["seq"], 1)
+        self.assertEqual(self.n(live), 1 + 20); self.assertTrue(any("held until it is left" in l for l in logs))
+        self.assertIsNone(w.poll()); self.assertEqual(self.n(live), 1 + 20)                                # same level, no press
+        cur[0] = None; self.assertIsNone(w.poll()); self.assertEqual(self.n(live), 1 + 10)                 # left: staged for next entry
+        self.assertTrue(any("held level files staged" in l for l in logs))
+        cur[0] = "lv"; wr(state, "seq=2\n"); w.poll(); self.assertEqual(self.n(live), 1 + 10)              # back in: held again
+        w2 = S.Watcher(live, state + "2", lambda m: None)                                                # no scene source: old behaviour
+        wr(state + "2", "seq=5\n"); w2.poll(); self.assertEqual(self.n(live), 1 + 20)
+
     def test_level_fix_is_in_every_variant_including_nothing_off(self):
         data = self.main
         fx = dict(level="lv", src=S.sha256_bytes(data), cls="coin", obj=(3, S.name_hash("|o1")), attr="Position", old="0 0 0", new="1 0 0")

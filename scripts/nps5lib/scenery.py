@@ -899,7 +899,7 @@ class Live:
         self.rows = [r for r in rows if r.get("cat")]
         self.fixes = list(fixes)
         self.dir = os.path.join(scratch, "scenery", tid, "live")
-        self.warnings, self.items, self.mask = [], [], None
+        self.warnings, self.items, self.mask, self.held = [], [], None, {}
         for (lv, fkey) in _jobs(self.rows, self.fixes):
             try:
                 self.items.append((lv, resolve_file(app0, lv, fkey, bool(pkg))))
@@ -914,9 +914,11 @@ class Live:
     def link_path(self, lv, rel):
         return os.path.join(self.dir, LEVELS_REL % lv, rel)
 
-    def repoint(self, mask):
-        """Generate what the mask needs (reused when current) and swap every link. -> (links changed, [log lines]). Never raises for a
-        file that cannot be made: that link points at the player's own file."""
+    def repoint(self, mask, hold=()):
+        """Generate what the mask needs (reused when current) and swap every link, except the links of the levels in `hold` (the level
+        loaded now: its files are never changed under it; release() swaps them once it is left, so its objects change on the next entry
+        and the keys act on it through the instant draw skip only). -> (links changed, [log lines]). Never raises for a file that cannot
+        be made: that link points at the player's own file."""
         mask = {c: v for c, v in mask.items() if c in CATS and v < 100}
         rows_m = mask_rows(self.rows, mask)
         base, lines = None, []
@@ -925,13 +927,25 @@ class Live:
                 base, lines = generate(self.app0, self.scratch, self.tid, self.variant(mask), rows_m, self.fixes, self.pkg)
             except Skip as e:
                 lines = ["WARNING: %s" % e]
-        changed = 0
+        changed, held = 0, {}
         for lv, rel in self.items:
             dst = os.path.join(base, LEVELS_REL % lv, rel) if base else None
-            target = dst if dst and os.path.isfile(dst) else os.path.join(self.app0, LEVELS_REL % lv, rel)
-            changed += swap_link(self.link_path(lv, rel), os.path.abspath(target))
-        self.mask = dict(mask)
+            target = os.path.abspath(dst if dst and os.path.isfile(dst) else os.path.join(self.app0, LEVELS_REL % lv, rel))
+            if lv in hold:
+                held[(lv, rel)] = target
+                continue
+            changed += swap_link(self.link_path(lv, rel), target)
+        self.mask, self.held = dict(mask), held
         return changed, lines
+
+    def release(self, current):
+        """Swap the links repoint() held, except the ones of `current` (the level loaded now). -> links changed."""
+        changed = 0
+        for (lv, rel), target in list(self.held.items()):
+            if lv != current:
+                changed += swap_link(self.link_path(lv, rel), target)
+                del self.held[(lv, rel)]
+        return changed
 
 
 def swap_link(link, target):
@@ -950,16 +964,42 @@ def swap_link(link, target):
     return 1
 
 
+class SceneLog:
+    """The level loaded now, read from the title's stderr log: Kyty's `[scenery] scene <name>: ...` line (sceneSkip.cpp OnCpFlip, one per
+    scene change; `-` = no level). Reads only what was appended since the last call. -> callable() -> name or None."""
+    PAT = re.compile(rb"\[scenery\] scene (\S+): ")
+
+    def __init__(self, path):
+        self.path, self.pos, self.cur, self.tail = path, 0, None, b""
+
+    def __call__(self):
+        try:
+            with open(self.path, "rb") as f:
+                f.seek(self.pos); data = f.read(); self.pos = f.tell()
+        except OSError:
+            return self.cur
+        buf = self.tail + data; cut = buf.rfind(b"\n") + 1; self.tail = buf[cut:]
+        for m in self.PAT.finditer(buf[:cut]):
+            name = m.group(1).decode("utf-8", "replace"); self.cur = None if name == "-" else name
+        return self.cur
+
+
 class Watcher:
     """Polls the state file Kyty writes; on a new `seq` it repoints the live links. poll() does one check (tests call it); start() runs it
     on a daemon thread every `interval` seconds. A state file that does not parse is ignored with ONE warning per distinct content."""
 
-    def __init__(self, live, state_path, log=None, interval=0.5):
-        self.live, self.path, self.interval = live, state_path, interval
+    def __init__(self, live, state_path, log=None, interval=0.5, scene=None):
+        self.live, self.path, self.interval, self.scene = live, state_path, interval, scene
         self.log = log or (lambda m: print(m, file=sys.stderr, flush=True))
-        self.seq, self._last, self._stop = None, None, None
+        self.seq, self._last, self._stop, self._cur = None, None, None, None
 
     def poll(self):
+        cur = self.scene() if self.scene else None
+        if cur != self._cur:
+            self._cur = cur
+            if self.live.held:
+                n = self.live.release(cur)
+                if n: self.log("nps5 run: scenery: %d held level files staged (the level was left)" % n)
         try:
             with open(self.path, "rb") as f:
                 text = f.read().decode("utf-8", "replace")
@@ -977,12 +1017,13 @@ class Watcher:
         self.seq = st["seq"]
         t0 = time.time()
         try:
-            changed, lines = self.live.repoint(st["mask"])
+            changed, lines = self.live.repoint(st["mask"], hold=(cur,) if cur else ())
         except OSError as e:
             self.log("nps5 run: scenery: seq %d not staged (%s)" % (st["seq"], e.strerror or e)); return None
         for l in lines:
             if l.startswith("WARNING"): self.log("nps5 run: scenery: " + l)
-        self.log("nps5 run: scenery: seq %d staged (%d files, %.1f s)" % (st["seq"], len(self.live.items), time.time() - t0))
+        held = " (level %s: %d files held until it is left; instant rows act now)" % (cur, len(self.live.held)) if self.live.held else ""
+        self.log("nps5 run: scenery: seq %d staged (%d files, %.1f s)%s" % (st["seq"], len(self.live.items), time.time() - t0, held))
         return st
 
     def start(self):
