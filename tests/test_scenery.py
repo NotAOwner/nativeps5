@@ -615,13 +615,21 @@ class Profile(unittest.TestCase):
             presets = [l[1] for l in lines if l[0] == "preset"]
             levels = {l[1]: l[2] for l in lines if l[0] == "level"}
             self.assertEqual(presets, ["balanced", "performance"], t)
-            self.assertEqual(set(levels), {r["level"] for r in catrows}, t)
+            skiplv = {k["level"] for k in skips}                # v1.4.8: 01.019 ships the flowers drawskip rows (flowers off)
+            self.assertEqual(set(levels), {r["level"] for r in catrows} | skiplv, t)
+            entry = {}
             for lv in levels:
                 cats = {r["cat"] for r in catrows if r["level"] == lv}
-                self.assertEqual(levels[lv], ",".join("%s=entry" % c for c in S.CATS if c in cats), (t, lv))   # no drawskip: entry only
-            tables[t] = (presets, levels)
+                how = dict(x.split("=") for x in levels[lv].split(","))
+                if lv not in skiplv:
+                    self.assertEqual(levels[lv], ",".join("%s=entry" % c for c in S.CATS if c in cats), (t, lv))   # no drawskip: entry only
+                else:
+                    self.assertEqual({c for c, v in how.items() if v in ("entry", "both")}, cats, (t, lv))
+                    self.assertEqual({c for c, v in how.items() if v in ("instant", "both")}, {c for k in skips if k["level"] == lv for c in k["cats"]}, (t, lv))
+                entry[lv] = {c for c, v in how.items() if v in ("entry", "both")}
+            tables[t] = (presets, {lv: e for lv, e in entry.items() if e})
         self.assertIn("PPSA21564", tables); self.assertIn("PPSA21567", tables)
-        self.assertEqual(tables["PPSA21567"], tables["PPSA21564"])     # 01.019 keys cover the same levels and categories as 01.007
+        self.assertEqual(tables["PPSA21567"], tables["PPSA21564"])     # 01.019 keys cover the same levels and categories (level files) as 01.007
 
     def test_keys_note_says_when_a_key_takes_effect(self):
         self.assertIn("a level is entered again", S.keys_note([]))

@@ -3,7 +3,7 @@
 
   nps5 run <id> [--scene NAME] [--until SPEC[+N]] [--secs N] [--class func|perf] [--tag T]
                [--gpu kyty|anyps5] [--bin PATH] [--patch NAMES] [--arm LABEL:KEY=VAL,...]
-               [--env KEY=VAL]... [--workdir NAME] [--save NAME] [--scenery full|reduced|minimal|balanced|performance|custom:<cat>[+<cat>]] [--scenery-keys on|off] [--play] [--dry-run]
+               [--env KEY=VAL]... [--workdir NAME] [--save NAME] [--scenery full|reduced|minimal|balanced|performance|custom:<cat>[+<cat>]] [--scenery-keys on|off] [--flowers on|off] [--play] [--dry-run]
 
 Environment, lowest to highest: safety base < profile (games/<id>/game.tsv: preset, rows, schema keys, scene rows)
 < titles/<id>.env ENV < scene pad < --arm < --env. The final set is then checked (env_forbidden, GPU profiling
@@ -16,6 +16,9 @@ Combined with your own NPS5_OVERLAY_DIR (your file wins on the same path).
 --scenery-keys on  (NPS5_SCENERY_KEYS=1; default off; Kyty only) hotkeys on the number row: 4 help panel, 5 preset cycle, 6 flowers, 7 grass, 8 small moss, 9 other
 decoration (digits, not F keys: macOS intercepts those): the overlay becomes a folder of links the launcher repoints when a key is pressed; the level-data part applies when the level
 is entered again, the instant draw skip (profile `drawskip` rows) on the next frame. NPS5_SCENERY_EXTRA=<file>[:<file>...]: local-only extra rows.
+--flowers off  (NPS5_FLOWERS=off; default on; Kyty only) no flowers: the profile's flowers-only `drawskip` rows skip those draws from the
+first frame (no keys needed; with --scenery-keys on the keys start with 6 off). Less GPU work on weaker or 16 GB Macs; titles without such rows
+start unchanged with one warning.
 --play  a person playing at the keyboard, not a test: sound on, no --until target and no early stop by the watcher, up
 to 7200 s (the default) without NPS5_RUN_REASON. Every other safety rule stays. Not for scripts or agents: the 180 s cap
 is what bounds an unattended run.
@@ -544,9 +547,10 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
     keyset = opts.get("scenery_keys") or plan.env.get("NPS5_SCENERY_KEYS") or environ.get("NPS5_SCENERY_KEYS") or "off"
     fixset = plan.env.get("NPS5_LEVELFIX", environ.get("NPS5_LEVELFIX", "1"))
     extra = plan.env.get("NPS5_SCENERY_EXTRA") or environ.get("NPS5_SCENERY_EXTRA")
+    flowers = opts.get("flowers") or plan.env.get("NPS5_FLOWERS") or environ.get("NPS5_FLOWERS") or "on"
     # NPS5_SCENERY is read only here and is removed; NPS5_LEVELFIX stays when the plan carries it (--env, ENV=, profile word):
     # the runtime (recomp nps5_levelfix.h, every launch path) reads it too, so `--env NPS5_LEVELFIX=0` must reach it.
-    for k in ("NPS5_SCENERY", "NPS5_SCENERY_KEYS", "NPS5_SCENERY_EXTRA"):
+    for k in ("NPS5_SCENERY", "NPS5_SCENERY_KEYS", "NPS5_SCENERY_EXTRA", "NPS5_FLOWERS"):
         if k in plan.env:
             del plan.env[k]; plan.order.remove(k); plan.layers.pop(k, None)
     if not sc.valid_setting(setting):
@@ -554,11 +558,14 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
     if keyset not in ("on", "off", "1", "0"):
         raise Refuse("scenery keys %r: on or off" % keyset, 2)
     keys = keyset in ("on", "1")
+    if flowers not in ("on", "off", "1", "0"):
+        raise Refuse("flowers %r: on or off" % flowers, 2)
+    flowers_off = flowers in ("off", "0")
     if fixset not in ("0", "1"):
         raise Refuse("NPS5_LEVELFIX %r: 0 or 1" % fixset, 2)
     rows, fixes, allrows, sets, skips = [], [], [], [], []
     try:
-        if setting != "full" or keys:
+        if setting != "full" or keys or flowers_off:
             prows, srows, drows = list(p.get("scenery") or []), list(p.get("sceneryset") or []), list(p.get("drawskip") or [])
             if extra:
                 x = _extra_rows(extra); prows += x["scenery"]; srows += x["sceneryset"]; drows += x["drawskip"]
@@ -580,6 +587,23 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
             plan.warnings.append("scenery: the keys need the Kyty GPU backend (gpu=%s); the setting works without them" % gpu); keys = False
         elif not catrows:
             plan.warnings.append("scenery: %s has no category rows; the keys do nothing" % p.id); keys = False
+    fskips = flowers_only_skips(skips) if flowers_off else []
+    if flowers_off:
+        if gpu != "kyty":
+            plan.warnings.append("flowers off: needs the Kyty GPU backend (gpu=%s); flowers stay on" % gpu); flowers_off, fskips = False, []
+        elif not fskips:
+            plan.warnings.append("flowers off: %s has no flowers draw-skip rows; flowers stay on" % p.id); flowers_off = False
+    if flowers_off and not keys:      # the instant draw skip alone: Kyty reads the table (start mask flowers=0) without the keys
+        tb = _scene_paths(sc, scratch, p.id)[1]
+        if not dry:
+            try:
+                sc.write_skip_table(tb, [], {c: 0 if c == "flowers" else 100 for c in sc.CATS}, fskips)
+            except OSError as e:
+                plan.warnings.append("WARNING: flowers off not applied, flowers stay on: %s" % (e.strerror or e)); fskips = []
+        if fskips:
+            plan.put("KYTY_SCENE_SKIP_FILE", tb, "scenery")
+            plan.warnings.append("flowers off: %d flowers draw-skip rows (Kyty instant skip, %d levels)%s" % (
+                len(fskips), len({k["level"] for k in fskips}), " (dry run: not written)" if dry else ""))
     if not keys and not rows and not fixes:
         return
     what = " + ".join(x for x in (setting + " scenery" if rows else "", "level fixes" if fixes else "", "keys" if keys else "") if x)
@@ -602,6 +626,8 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
     try:
         if keys:
             mask = sc.preset_mask(sets, setting)
+            if flowers_off:
+                mask["flowers"] = 0                              # flowers off: the keys start with key 6 off (6 turns them on again)
             _, lines = live.repoint(mask)
             lines = ["%s: live links for %d files, start mask %s" % (p.id, len(live.items), sc.mask_text(mask)), sc.keys_note(skips)] + live.warnings + lines
             cycle = [(x["preset"], dict(x["cats"])) for x in sets if x["preset"] in ("balanced", "performance")]
@@ -621,6 +647,12 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
         _scenery_key_words(plan, sc, scratch, p.id)
         plan.live = (live, _scene_paths(sc, scratch, p.id)[0])
     plan.warnings += ["scenery: %s: %s" % (what, l) for l in lines]
+
+
+def flowers_only_skips(skips):
+    """flowers off (--flowers off / NPS5_FLOWERS=off): the drawskip rows that draw flowers only. A row of more categories (flowers+other)
+    skips only when all its categories are off (Kyty SelectActive), so flowers off alone never needs it. Pure."""
+    return [k for k in skips if tuple(k["cats"]) == ("flowers",)]
 
 
 def _scene_paths(sc, scratch, tid):
@@ -1307,7 +1339,8 @@ def dry_run_text(plan, bininfo=None):
 def parse_args(argv):
     opts = dict(env=[]); pos = []; i = 0
     VAL = {"--scene": "scene", "--until": "until", "--secs": "secs", "--class": "class", "--tag": "tag", "--gpu": "gpu", "--bin": "bin",
-           "--patch": "patch", "--arm": "arm", "--workdir": "workdir", "--save": "save", "--scenery": "scenery", "--scenery-keys": "scenery_keys"}
+           "--patch": "patch", "--arm": "arm", "--workdir": "workdir", "--save": "save", "--scenery": "scenery", "--scenery-keys": "scenery_keys",
+           "--flowers": "flowers"}
     while i < len(argv):
         a = argv[i]
         if a in VAL or a == "--env":

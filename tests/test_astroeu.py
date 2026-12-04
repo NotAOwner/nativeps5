@@ -181,6 +181,26 @@ class AstroEUProfile(unittest.TestCase):
             got = {k: v for k, v in env(tid).items() if k.startswith("NPS5_PHYS_")}
             self.assertEqual(got, want, tid)
 
+    def test_flowers_off_rows(self):
+        # v1.4.8 flowers off (opt-in, default off): 38 flowers-only mesh rows (n=) on four 01.019 levels, within Kyty's 128 per level;
+        # 01.019 only (the hashes are its programs); no profile turns it on (no NPS5_FLOWERS word anywhere)
+        rows = prof(EU).get("drawskip")
+        self.assertEqual(len(rows), 38)
+        levels = {}
+        for r in rows:
+            w = " ".join(r).split()
+            self.assertEqual(w[1], "flowers", r)
+            self.assertRegex(w[2], r"^vs=[0-9a-f]{16}$"); self.assertRegex(w[3], r"^ps=([0-9a-f]{16}|-)$"); self.assertRegex(w[4], r"^n=[1-9][0-9]*$")
+            levels[w[0]] = levels.get(w[0], 0) + 1
+        self.assertEqual(len(levels), 4); self.assertLessEqual(max(levels.values()), 128)
+        self.assertEqual(len({tuple(r) for r in rows}), len(rows))
+        for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
+            f = os.path.join(game.REPO, "games", tid, "game.tsv")
+            if os.path.isfile(f):
+                self.assertFalse([l for l in open(f).read().splitlines() if not l.startswith("#") and "NPS5_FLOWERS" in l], tid)
+                if tid != EU:
+                    self.assertFalse(game.Profile(os.path.join(game.REPO, "games", tid)).get("drawskip"), tid)
+
     def test_no_rows_of_changed_level_files(self):
         p = prof(EU)
         rows = p.get("scenery") + p.get("levelfix")

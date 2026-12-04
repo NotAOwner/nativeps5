@@ -27,7 +27,7 @@
 #   addrbuild guest address (hex) [build=<version or eboot prefix>]
 #   scenery   <level> <preset|category> src=<sha256> class=<class> drop=<len>:<hash16>[,...] [file=<len>:<hash16>] [strip=suspend_group] (category rows) or [keep=<len>:<hash16>[,...]] (legacy rows: models never removed, collision shapes); preset = reduced | minimal (legacy 5-word form), category = flowers | grass | moss | other; file= = hash of a sub-level file's path below the level folder (absent = level.lvx); names only as hashes (scripts/nps5lib/scenery.py)
 #   sceneryset <preset> <cat>[=<keep percent>][,<cat>...]; which categories a preset removes (reduced | minimal | balanced | performance); =N keeps N percent of that category's removable objects
-#   drawskip  <level> <cat>[+<cat>] vs=<hash16> ps=<hash16|->; Kyty instant draw skip pair (scene-gated; only with `nps5 run --scenery-keys on`)
+#   drawskip  <level> <cat>[+<cat>] vs=<hash16> ps=<hash16|-> [n=<index count>]; Kyty instant draw skip pair (scene-gated; with `nps5 run --scenery-keys on`, and the flowers-only rows with `--flowers off`)
 #   levelfix  <level> src=<sha256> class=<class> object=<len>:<hash16> attr=<Attribute> old=<v> new=<v>; one level-file value, applied to your own copy through the overlay (default on, NPS5_LEVELFIX=0 off; scripts/nps5lib/scenery.py)
 #   usersettings <file below download0> <ini section> <key=value words> [why]; keys the game's own settings file must have (nps5 run adds absent keys only, never changes the player's values, backs up an edited file as .bak-nps5; NPS5_USERSETTINGS=0 off; scripts/nps5lib/usersettings.py)
 #   stage     S0..S8 (evidence per stage is checked: see game.py STAGE_EVIDENCE)

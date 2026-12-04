@@ -373,5 +373,75 @@ class LiveWatch(Base):
         self.assertIn("cats-flowers+fix", os.path.realpath(live.link_path("lv", "level.lvx")))
 
 
+class FlowersOff(Base):
+    """v1.4.8 flowers off (--flowers off / NPS5_FLOWERS=off; default on; Kyty only): the profile's flowers-only drawskip rows reach Kyty's
+    table with the start mask flowers=0, WITHOUT the keys (KYTY_SCENE_SKIP_FILE alone: Kyty applies the table, digits reach the game)."""
+
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(self.d, "games", "PPSA00001", "game.tsv"), "a") as f:
+            f.write("drawskip\tlv\tflowers+grass\tvs=%s\tps=-\n" % ("d" * 16))              # needs grass off too: never in flowers off
+            f.write("drawskip\tlv\tgrass\tvs=%s\tps=-\tn=12\n" % ("e" * 16))
+            f.write("drawskip\tlv2\tflowers\tvs=%s\tps=%s\tn=600\n" % ("f" * 16, "1" * 16))
+
+    def table(self, pl):
+        return open(pl.env["KYTY_SCENE_SKIP_FILE"]).read().splitlines()
+
+    def test_default_on_changes_nothing(self):
+        base = self.plan([])
+        for argv, env in (([], {"NPS5_FLOWERS": "on"}), (["--flowers", "on"], None), (["--flowers", "1"], None)):
+            pl = self.plan(argv, env=env)
+            self.assertEqual(pl.words(), base.words(), argv)
+        self.assertFalse(any(w.startswith(("KYTY_SCENE", "NPS5_FLOWERS")) for w in base.words()))
+        self.assertFalse(os.path.exists(os.path.join(self.scratch, "scenery")))
+
+    def test_off_writes_the_flowers_rows_without_the_keys(self):
+        for argv, env in ((["--flowers", "off"], None), ([], {"NPS5_FLOWERS": "off"}), (["--flowers", "0"], None)):
+            pl = self.plan(argv, env=env)
+            self.assertNotIn("KYTY_SCENE_KEYS", pl.env, argv)                # no keys: number keys reach the game
+            self.assertNotIn("KYTY_SCENE_STATE_FILE", pl.env)
+            self.assertNotIn("NPS5_FLOWERS", pl.env)                         # a launcher word, never the title's
+            self.assertNotIn("NPS5_OVERLAY_DIR", pl.env)                     # level files untouched (setting full)
+            tb = self.table(pl)
+            self.assertIn("start\tflowers=0,grass=100,moss=100,other=100", tb)
+            skips = sorted(l for l in tb if l.startswith("skip\t"))
+            self.assertEqual(skips, ["skip\tlv\tflowers\t%s\t-" % ("a" * 16), "skip\tlv2\tflowers\t%s\t%s\tn=600" % ("f" * 16, "1" * 16)])
+            self.assertFalse([l for l in tb if l.startswith("preset\t")])   # no preset cycle without the keys
+            self.assertTrue(any("flowers off: 2 flowers draw-skip rows" in w for w in pl.warnings))
+
+    def test_off_with_keys_starts_with_key_6_off(self):
+        pl = self.plan(["--flowers", "off", "--scenery-keys", "on"])
+        self.assertEqual(pl.env["KYTY_SCENE_KEYS"], "1")
+        tb = self.table(pl)
+        start = [l for l in tb if l.startswith("start\t")][0]
+        self.assertIn("flowers=0", start); self.assertIn("grass=100", start)
+        self.assertEqual(len([l for l in tb if l.startswith("skip\t")]), 4)    # with the keys every row loads (the keys switch them)
+
+    def test_off_with_a_setting_keeps_the_setting(self):
+        pl = self.plan(["--flowers", "off", "--scenery", "custom:grass"])
+        self.assertTrue(pl.env["NPS5_OVERLAY_DIR"].endswith("custom-grass"))
+        self.assertIn("start\tflowers=0,grass=100,moss=100,other=100", self.table(pl))
+
+    def test_off_needs_kyty_and_rows(self):
+        pl = self.plan(["--flowers", "off", "--gpu", "anyps5"])
+        self.assertFalse(any(w.startswith("KYTY_SCENE") for w in pl.words())); self.assertTrue(any("needs the Kyty" in w for w in pl.warnings))
+        base = self.plan([], tid="PPSA00002"); pl = self.plan(["--flowers", "off"], tid="PPSA00002")
+        self.assertEqual(pl.words(), base.words()); self.assertTrue(any("no flowers draw-skip rows" in w for w in pl.warnings))
+
+    def test_bad_value_refused_exit_2(self):
+        for bad in ("none", "OFF", "yes"):
+            with self.assertRaises(run.Refuse, msg=bad) as c: self.plan(["--flowers", bad])
+            self.assertEqual(c.exception.code, 2)
+
+    def test_dry_run_writes_nothing(self):
+        t, opts = run.parse_args(["PPSA00001", "--flowers", "off", "--dry-run"])
+        pl = run.compose(t, opts, dict(self.env))
+        self.assertIn("KYTY_SCENE_SKIP_FILE", pl.env); self.assertFalse(os.path.exists(pl.env["KYTY_SCENE_SKIP_FILE"]))
+
+    def test_flowers_only_skips_is_flowers_only(self):
+        rows = [dict(cats=("flowers",)), dict(cats=("flowers", "other")), dict(cats=("grass",))]
+        self.assertEqual(run.flowers_only_skips(rows), [rows[0]])
+
+
 if __name__ == "__main__":
     unittest.main()

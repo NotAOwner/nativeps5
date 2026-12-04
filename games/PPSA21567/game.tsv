@@ -84,6 +84,51 @@ sceneryset	minimal	flowers,grass
 sceneryset	balanced	flowers=50,grass=50
 sceneryset	performance	flowers,grass,moss,other
 
+# ---- Flowers off (opt-in, default OFF: `nps5 run PPSA21567 --flowers off` or NPS5_FLOWERS=off; Kyty only) ----
+# Instant draw-skip rows (one mesh of a program pair each: n=<index count>) for the flowers of four levels. With flowers off Kyty skips these
+# draws from the first frame; nothing else changes (no shader, no level file). Measured on box 3 (M5, 540p, v1.4.8 scenery-key Kyty, 0 live
+# compiles, CpGaps wall ms/f frame-weighted, 3 + 2 scored runs per level): Sky Garden 47.4 -> 45.4, Apes 46.0 -> 41.9, game speed 98-105 %.
+# Look: the yellow flowers are gone, the rest is identical. For weaker / 16 GB Macs. The same rows act with --scenery-keys on (key 6).
+# Hashes and index counts only.
+drawskip	hero_aloy	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=5988
+drawskip	hero_aloy	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=6072
+drawskip	hero_aloy	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=5988
+drawskip	hero_aloy	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=6072
+drawskip	hero_aloy	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=5988
+drawskip	hero_aloy	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=6072
+drawskip	hero_ape_escape	flowers	vs=25fde1808610e1d1	ps=c924afb0821b68c8	n=1128
+drawskip	hero_ape_escape	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=1068
+drawskip	hero_ape_escape	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=1440
+drawskip	hero_ape_escape	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=1536
+drawskip	hero_ape_escape	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=1884
+drawskip	hero_ape_escape	flowers	vs=7c5921c705e23c93	ps=ca11de665702d6d9	n=1128
+drawskip	hero_ape_escape	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=1068
+drawskip	hero_ape_escape	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=1440
+drawskip	hero_ape_escape	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=1536
+drawskip	hero_ape_escape	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=1884
+drawskip	hero_ape_escape	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=1068
+drawskip	hero_ape_escape	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=1440
+drawskip	hero_ape_escape	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=1536
+drawskip	hero_ape_escape	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=1884
+drawskip	hero_ape_escape	flowers	vs=a93d2973527d02e9	ps=3cf24e1b171c5ee5	n=1128
+drawskip	path_maker_mana_tree	flowers	vs=25fde1808610e1d1	ps=c924afb0821b68c8	n=1128
+drawskip	path_maker_mana_tree	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=6072
+drawskip	path_maker_mana_tree	flowers	vs=7c5921c705e23c93	ps=ca11de665702d6d9	n=1128
+drawskip	path_maker_mana_tree	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=6072
+drawskip	path_maker_mana_tree	flowers	vs=a93d2973527d02e9	ps=3cf24e1b171c5ee5	n=1128
+drawskip	underwater_aerial_garden	flowers	vs=25fde1808610e1d1	ps=c924afb0821b68c8	n=1068
+drawskip	underwater_aerial_garden	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=1164
+drawskip	underwater_aerial_garden	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=1440
+drawskip	underwater_aerial_garden	flowers	vs=3a12b9a535b6126a	ps=3cf24e1b171c5ee5	n=1536
+drawskip	underwater_aerial_garden	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=1164
+drawskip	underwater_aerial_garden	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=1440
+drawskip	underwater_aerial_garden	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=1536
+drawskip	underwater_aerial_garden	flowers	vs=977341379220c149	ps=c924afb0821b68c8	n=5892
+drawskip	underwater_aerial_garden	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=1164
+drawskip	underwater_aerial_garden	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=1440
+drawskip	underwater_aerial_garden	flowers	vs=a2f418eb623b22bf	ps=ca11de665702d6d9	n=1536
+drawskip	underwater_aerial_garden	flowers	vs=b60fc547aab27f8b	ps=e7f1899003a34d74	n=1164
+
 # ---- Level fix (default ON; NPS5_LEVELFIX=0 turns it off): Apes on the Loose, 6th catch ----
 # The 6th catch fires the boss-start chain; the delay trigger that starts the statue sequence waits 0.6 s, so at our frame rates the sequence starts
 # before the rescue presentation and the presentation hangs (ape bar stuck, no animation; a soft-lock). 8.0 s lets the rescue show first (proven by a
