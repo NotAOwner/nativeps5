@@ -1,0 +1,58 @@
+# g18val (v1.4.8, 2026-12-04, M6 box 2): the PPSA21567 pairs whose g18-effective rows (g18 rows, else every-Mac rows) reproduce
+# from the 01.019 program cache, with the M6 check of the regenerated <mode>+vsmodes vertex text against KosmicKrisp's own M6 text
+# (VSK vssur 96 vertices, real-input level profile p1 p7) and the pair check (autoval exact, A = KK M6 exact variant). HASHES AND COUNTS ONLY.
+# pair  kk_vs kk_fs keep|drop sha256_vs(checked text, - for drop) verdict position_words max_varying_ulp reason
+# row   kk_vs kk_fs class old_mode new_mode old_sha256_vs new_sha256_vs sha256_fs: a pre-ctlvs row back as class g18
+# split kk_vs kk_fs class sha256_vs: an every-Mac row of a g18-dropped pair kept for that class only
+pair	0457701d54a0e0a8	004fc5dbe26dcbc6	keep	a4d01acd639cc2c6a323575f2955c6bc908473a03b2055483aff314d1bdf6ca0	VERIFIED	0	0	vertex check pass
+pair	0457701d54a0e0a8	bc296944f77d33c7	keep	b37b87ad2db1d63526c8ec419f180d3c2935d9f6a869236efaeef8f5ddaac0ec	VERIFIED	0	0	vertex check pass
+pair	0c14c5129f4c0bda	bc296944f77d33c7	keep	a7f6516941a92cf61e97eba0dccff94bae5f0216928750626b9f83102a505c29	VERIFIED	0	0	vertex check pass
+pair	10823537fd40500a	14b7435e4afeaf6d	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	10823537fd40500a	e364ee4d1c684587	drop	-	VERIFIED	0	0	twin closure (group keeps twin only)
+pair	11c2daa62a2a9585	3559c73a2eaedeee	keep	f3d427e51ac5952d65f047c8ae069813749d327ce0990f9d04e383062f8b72af	VERIFIED	0	0	vertex check pass
+pair	11c2daa62a2a9585	58330de36ceb1acb	keep	3ab654c8d71bae986b57563fd70651f2114a10b2964ad952cff88883edb20b56	VERIFIED	0	0	vertex check pass
+pair	16e9125fdf85f04e	1d32563db057a71b	drop	-	not run	-	-	not validated (no corpus pipe with the row state)
+pair	18fc8519b7cb5757	4642e7e81f1ac5bd	drop	-	VERIFIED	0	0	pair FAIL (autoval exact, A = KK M6 exact variant)
+pair	18fc8519b7cb5757	8f609416c7698be1	drop	-	VERIFIED	0	0	pair FAIL (autoval exact, A = KK M6 exact variant)
+pair	1b5ea1831365dac8	1fa874d9cf9f12cd	drop	-	VERIFIED	0	0	twin closure (group keeps twin only)
+pair	2ae0566075caa9ec	95750ccadb30989a	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	3277bbeacaa69ba9	95750ccadb30989a	keep	7e301147032f58ed0c8d57ec63d06fa3ac712e4bb1688f98fe5deb2b340b1455	VERIFIED	0	0	vertex check pass
+pair	3385b844e23e56fe	83cb1b032d5e0d9c	keep	2895b8c3858705cf774aa3437f4917fba489bf43f77c31d6202163cf3573a5ec	VERIFIED	0	0	vertex check pass
+pair	3385b844e23e56fe	95750ccadb30989a	keep	1b438d6c9be304a9fd636db3b63503e045829e47f962779ed908a734c3347ccd	VERIFIED	0	0	vertex check pass
+pair	3737f0a05ed7971d	2257019126176c8f	keep	db9e1b59fa3f84d0e4caff4823f10d10888a4d3e380f0d7d96d12dff3c83ba8c	VERIFIED	0	0	vertex check pass
+pair	3737f0a05ed7971d	c7010918eef87ced	keep	db9e1b59fa3f84d0e4caff4823f10d10888a4d3e380f0d7d96d12dff3c83ba8c	VERIFIED	0	0	vertex check pass
+pair	3c9beae1d4be1040	c955c81c6e9fa81b	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	3f2832fab9d5abac	95750ccadb30989a	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	4588918f72222919	14b7435e4afeaf6d	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	482b55ad9fc75bca	da21e7bb8ba09737	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	53ea35b652332017	ae9766d67bd906d9	drop	-	VERIFIED	0	0	twin closure (group keeps twin only)
+pair	66b4fd65f283473e	14b7435e4afeaf6d	keep	88e1b98bc048e548647c77fbf6cce2633a71965a518fb6b65d42b0d1f06a067c	VERIFIED	0	0	vertex check pass
+pair	66b4fd65f283473e	e364ee4d1c684587	keep	d90e34357396b212db94eb5814c310e617df56e99a3f97b1b1d0120bb8decf86	VERIFIED	0	0	vertex check pass
+pair	66ef26768944bcea	1d32563db057a71b	drop	-	not run	-	-	not validated (no corpus pipe with the row state)
+pair	705290fd687d3ed4	0974df998775936b	drop	-	VERIFIED	0	0	twin closure (group keeps twin only)
+pair	705290fd687d3ed4	2c3285a01c873e0b	keep	7a7bd97051bafad7ac72f0c036d99a69732f0d829582675478d2ff8bfbf58932	VERIFIED	0	0	vertex check pass
+pair	705290fd687d3ed4	3335e87da3837901	drop	-	NO_TEXT	-	-	vertex check NO_TEXT
+pair	705290fd687d3ed4	35ae540fad5f8844	drop	-	VERIFIED	0	0	twin closure (group keeps twin only)
+pair	705290fd687d3ed4	3cf6808f825be336	drop	-	VERIFIED	0	0	twin closure (group keeps twin only)
+pair	705290fd687d3ed4	43400243d898916e	drop	-	VERIFIED	0	0	pair FAIL (autoval exact, A = KK M6 exact variant)
+pair	705290fd687d3ed4	49404d6f926e8e66	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	705290fd687d3ed4	680625cc007f4382	keep	7a7bd97051bafad7ac72f0c036d99a69732f0d829582675478d2ff8bfbf58932	VERIFIED	0	0	vertex check pass
+pair	705290fd687d3ed4	8f609416c7698be1	drop	-	VERIFIED	0	0	pair FAIL (autoval exact, A = KK M6 exact variant)
+pair	705290fd687d3ed4	9340c49a2a9a825b	drop	-	VERIFIED	0	0	twin closure (group keeps twin only)
+pair	705290fd687d3ed4	a3d1727080237119	keep	7a7bd97051bafad7ac72f0c036d99a69732f0d829582675478d2ff8bfbf58932	VERIFIED	0	0	vertex check pass
+pair	705290fd687d3ed4	b495919b5bafb725	keep	e109c7e73ed2e71cc20d6cb85616bddc6ab728502c03e2e62e3288d3c77e74b2	VERIFIED	0	0	vertex check pass
+pair	86f0bf118088c31f	62b6a2f858ebaeb4	drop	-	VERIFIED	0	0	twin closure (group keeps mipstats only)
+pair	a5a88c7c4a88f223	1d32563db057a71b	drop	-	not run	-	-	not validated (no corpus pipe with the row state)
+pair	b16c7f7df880ecd4	83cb1b032d5e0d9c	keep	a314c39d663b8f327645150f7709ad192aa5cff9dbc1cb7f959034c7c8ef10b4	VERIFIED	0	0	vertex check pass
+pair	b16c7f7df880ecd4	95750ccadb30989a	keep	8cc810acb33067dab083cc74fe1c5dc1cc9ceb99ce578a3768b2f0169a11b4eb	VERIFIED	0	0	vertex check pass
+pair	c59eca3b602dcfde	14b7435e4afeaf6d	keep	071dfd8843a21756991194854ee348a576ee7cdfe569598a7819fa9bad493b57	VERIFIED	0	0	vertex check pass
+pair	c59eca3b602dcfde	e364ee4d1c684587	keep	f3d51ac83dcb24c8aefbd80ff3f8617ab83ee18f157c8009516849645be71ac7	VERIFIED	0	0	vertex check pass
+pair	c66b4c691420883b	571b0e5a2ffeac00	drop	-	VERIFIED	0	0	pair FAIL (autoval exact, A = KK M6 exact variant)
+pair	d8c03dcf902cc63b	bc296944f77d33c7	keep	6100cfe04a56ca32d66e46f460eec4b521b6ca7dc9fd2ca85d580a66700f9b19	VERIFIED	0	0	vertex check pass
+pair	eddd376fc1352783	1d32563db057a71b	drop	-	not run	-	-	not validated (no corpus pipe with the row state)
+pair	f871056dde97b279	004fc5dbe26dcbc6	keep	ff104c1ceaa6eb872143cc5293e9963a3c448b4d9e22149b26201d1e5841518e	VERIFIED	0	0	vertex check pass
+pair	f871056dde97b279	bc296944f77d33c7	keep	ff104c1ceaa6eb872143cc5293e9963a3c448b4d9e22149b26201d1e5841518e	VERIFIED	0	0	vertex check pass
+pair	fa9486c50998d1a2	83cb1b032d5e0d9c	keep	1d80d270a3002fb218b11687df6df93396217fbfd272c95318e1d7b3cfe9cea4	VERIFIED	0	0	vertex check pass
+pair	fa9486c50998d1a2	95750ccadb30989a	keep	5417942aad084a5124a6c364e993a9a2607955488e252e76527a1131f741bc19	VERIFIED	0	0	vertex check pass
+row	c59eca3b602dcfde	14b7435e4afeaf6d	g18	fix6+vsperf+xf=20	fix6+vsperf+xf=20+vsmodes	bfc48ba680d0fe9f896b015146a1e5404d2f9cdee96f4e3070f9a1ee649b617c	071dfd8843a21756991194854ee348a576ee7cdfe569598a7819fa9bad493b57	e2d02f5944a957e1c1fe045898556c294d26420d1cdd0d9e86c4d5c7a982c5b2
+row	c59eca3b602dcfde	e364ee4d1c684587	g18	fix6+vsperf+lsel	fix6+vsperf+lsel+vsmodes	e8da64022707afb774eaa10424184f2f352618005f52c9b93f690b9f1c7943bd	f3d51ac83dcb24c8aefbd80ff3f8617ab83ee18f157c8009516849645be71ac7	f22814fb97ac3abda12b4256991da477f62d4f0e6a74511b399e73092a7b9f02

@@ -913,34 +913,47 @@ LAPTOP = ("g16", "*")      # the classes the laptop GPU (M4 family) reads: its o
 VS_OK = ("VERIFIED", "VERIFIED_ULP4")
 
 
-def ctlvs_record():
-    """tests/data/ctlvs019.tsv (grass019, v1.4.7): pair lines {(kk_vs, kk_fs): (state, sha256_vs, verdict, position words)}, row lines."""
-    rec = [l.split("\t") for l in open(os.path.join(HERE, "data", "ctlvs019.tsv")).read().splitlines() if l and not l.startswith("#")]
+G18 = ("g18", "*")          # the classes an M6 (g18val, v1.4.8) reads
+
+
+def ctlvs_record(name="ctlvs019.tsv"):
+    """tests/data/ctlvs019.tsv (grass019, v1.4.7, laptop g16) or another class's record (g18val019.tsv, v1.4.8, M6 g18): pair lines
+    {(kk_vs, kk_fs): (state, sha256_vs, verdict, position words)}, row lines."""
+    rec = [l.split("\t") for l in open(os.path.join(HERE, "data", name)).read().splitlines() if l and not l.startswith("#")]
     pairs = {(c[1], c[2]): (c[3], c[4], c[5], c[6]) for c in rec if c[0] == "pair"}
     return pairs, [c[1:] for c in rec if c[0] == "row"]
 
 
-def laptop_rows(rows, kv, kf):
-    """the rows of pair kv/kf the laptop class reads: its g16 rows, else its every-Mac rows"""
-    own = [r for r in rows if (r[5], r[6]) == (kv, kf) and r[16] == "g16"]
+def class_rows(rows, kv, kf, cls="g16"):
+    """the rows of pair kv/kf a Mac of GPU class cls reads: its own class rows, else the every-Mac rows"""
+    own = [r for r in rows if (r[5], r[6]) == (kv, kf) and r[16] == cls]
     return own or [r for r in rows if (r[5], r[6]) == (kv, kf) and r[16] == "*"]
 
 
-def vs_exact_problems(rows, pairs):
-    """grass019 list gate (VS exact): a KEPT pair needs a passing vertex check (verdict VERIFIED / VERIFIED_ULP4, 0 position words) of
-    exactly the vertex text the laptop reads (sha256_vs), with the vsmodes float model in every row of the pair. A DROPPED pair has no row."""
+def laptop_rows(rows, kv, kf):
+    """the rows of pair kv/kf the laptop class reads: its g16 rows, else its every-Mac rows"""
+    return class_rows(rows, kv, kf, "g16")
+
+
+def vs_exact_problems(rows, pairs, cls="g16", kept_elsewhere=None):
+    """grass019 list gate (VS exact) for the record of GPU class cls: a KEPT pair needs a passing vertex check (verdict VERIFIED /
+    VERIFIED_ULP4, 0 position words) of exactly the vertex text that class reads (sha256_vs), with the vsmodes float model in every row
+    of the pair. A DROPPED pair has no row, except rows of a class whose own record keeps it (kept_elsewhere: {class: {pair}},
+    v1.4.8 per-class sets) - and then none that this class reads (no every-Mac row)."""
     out = []
+    ke = kept_elsewhere or {}
     for (kv, kf), (state, vs, verdict, pos) in sorted(pairs.items()):
         allr = [r for r in rows if (r[5], r[6]) == (kv, kf)]
         if state == "drop":
-            if allr:
-                out.append("%s_%s: dropped pair still has %d row(s)" % (kv, kf, len(allr)))
+            left = [r for r in allr if (kv, kf) not in ke.get(r[16], ())]
+            if left:
+                out.append("%s_%s: dropped pair still has %d row(s)" % (kv, kf, len(left)))
             continue
         if verdict not in VS_OK or pos != "0":
             out.append("%s_%s: kept without a passing vertex check (%s, %s position words)" % (kv, kf, verdict, pos))
-        lr = laptop_rows(rows, kv, kf)
+        lr = class_rows(rows, kv, kf, cls)
         if not lr:
-            out.append("%s_%s: kept pair has no laptop row" % (kv, kf))
+            out.append("%s_%s: kept pair has no %s row" % (kv, kf, "laptop" if cls == "g16" else cls))
         for r in lr:
             if r[7] != vs:
                 out.append("%s_%s %s: vertex text %s is not the checked one" % (kv, kf, r[16], r[7][:8]))
@@ -950,14 +963,14 @@ def vs_exact_problems(rows, pairs):
     return out
 
 
-def twin_open(rows, pairs):
+def twin_open(rows, pairs, classes=LAPTOP):
     """grass019 list gate (twin closure): an LOD-stats group (same vertex + pixel program and specialization) that holds a kept pair keeps
-    both its instrumented (mipstats) and plain (twin) rows on the laptop class, else the driver and our text alternate on that cadence.
-    Vertex-only (depth) rows have no twin. Returns the open groups."""
+    both its instrumented (mipstats) and plain (twin) rows on the record's classes (laptop: g16 + *, M6: g18 + *), else the driver and our
+    text alternate on that cadence. Vertex-only (depth) rows have no twin. Returns the open groups."""
     kept = {k for k, v in pairs.items() if v[0] == "keep"}
     g = {}
     for r in rows:
-        if r[16] in LAPTOP and r[3] != "-":
+        if r[16] in classes and r[3] != "-":
             e = g.setdefault((r[1], r[2], r[3], r[4]), [set(), set()])
             e[0].add(r[9].replace("mesh-", "")); e[1].add((r[5], r[6]))
     return sorted(k for k, (var, ps) in g.items() if ps & kept and var != {"mipstats", "twin"})
@@ -1008,17 +1021,36 @@ class AstroVsExactGateTests(unittest.TestCase):
         self.assertEqual(sum(1 for v in pairs.values() if v[0] == "drop"), 45)
         rows = [l.split("\t") for l in open(os.path.join(game.REPO, "games", "PPSA21567", "metal-gfx-pairs.tsv")).read().splitlines()
                 if l.startswith("gfx\t")]
-        self.assertEqual(len(rows), 458)        # 465 in v1.4.7, - 7 g17 rows (g17twin, v1.4.8)
-        self.assertEqual(vs_exact_problems(rows, pairs), [])
+        self.assertEqual(len(rows), 454)        # 465 in v1.4.7; v1.4.8: g17twin -7 (g17), g18val -6 +2 (g18)
+        g18, _ = ctlvs_record("g18val019.tsv")
+        g18keep = {p for p, v in g18.items() if v[0] == "keep"}
+        self.assertEqual(vs_exact_problems(rows, pairs, kept_elsewhere={"g18": g18keep}), [])
         self.assertEqual(twin_open(rows, pairs), [])
         have = {(r[5], r[6], r[16], r[15], r[7], r[8]) for r in rows}
         out = set(g17twin_record()[1])  # v1.4.8 g17twin: rows taken out later
         for c in regen:              # every regenerated row ships with its new vertex text and its unchanged fragment text
             if tuple(c[:3]) in out:
                 continue
+            if c[2] == "g18" and g18.get((c[0], c[1]), ("keep",))[0] == "drop":
+                continue                 # ... except a g18 row of a pair the M6 check dropped (g18val019.tsv)
             self.assertEqual(c[4], "+".join([t for t in c[3].split("+") if t != "base"] + ["vsmodes"]), c[:3])
             self.assertIn((c[0], c[1], c[2], c[4], c[6], c[7]), have, c[:3])
             self.assertNotEqual(c[5], c[6], c[:3])
+
+    def test_eu_list_passes_the_g18_gate(self):
+        # v1.4.8 g18val (M6 box 2, 2026-12-04): the class g18 reads exactly the regenerated texts that passed on M6
+        g18, back = ctlvs_record("g18val019.tsv")
+        self.assertEqual((len(g18), sum(1 for v in g18.values() if v[0] == "keep")), (50, 25))
+        rows = [l.split("\t") for l in open(os.path.join(game.REPO, "games", "PPSA21567", "metal-gfx-pairs.tsv")).read().splitlines()
+                if l.startswith("gfx\t")]
+        lap, _ = ctlvs_record()
+        # g16 rows follow the laptop record, g17 rows the M5 record (g17val, judged there): here only what g18 reads
+        ke = {"g16": {p for p, v in lap.items() if v[0] == "keep"}, "g17": set(g18)}
+        self.assertEqual(vs_exact_problems(rows, g18, cls="g18", kept_elsewhere=ke), [])
+        self.assertEqual(twin_open(rows, g18, G18), [])
+        have = {(r[5], r[6], r[16], r[15], r[7], r[8]) for r in rows}
+        for c in back:               # every row back for g18 ships with its regenerated vertex text and its unchanged fragment text
+            self.assertIn((c[0], c[1], "g18", c[4], c[6], c[7]), have, c[:3])
 
     def test_jp_list_unchanged(self):
         # the 01.007 list is not part of this change (no 01.007 input to re-check it): none of its rows carries a grass019 text
@@ -1085,6 +1117,38 @@ class AstroG17TwinGateTests(unittest.TestCase):
         off = {(e[1], e[2]): e[3] for e in exp}
         for kv, kf, cls in drops:
             self.assertEqual(off[(kv + "/" + kf, cls)], "off:dropped-correctness:g17twin-1204")
+
+class AstroClassGateTests(unittest.TestCase):
+    """v1.4.8 per-class row sets (g18val 2026-12-04): the VS exact + twin closure gate read for another GPU class (synthetic rows)."""
+    V, F, row = AstroVsExactGateTests.V, AstroVsExactGateTests.F, AstroVsExactGateTests.row
+
+    def test_class_rows_reads_own_class_first(self):
+        a = ("a1" * 8, "b1" * 8)
+        star, g18 = self.row(*a, cls="*", vs="9" * 64), self.row(*a, cls="g18", vs="8" * 64)
+        self.assertEqual(class_rows([star, g18], *a, cls="g18"), [g18])
+        self.assertEqual(class_rows([star, g18], *a, cls="g17"), [star])
+        self.assertEqual(class_rows([star, g18], *a), [star])                       # the laptop reads the every-Mac row
+        self.assertEqual(laptop_rows([star, g18], *a), [star])
+
+    def test_vs_exact_for_g18(self):
+        a, b = ("a1" * 8, "b1" * 8), ("a2" * 8, "b2" * 8)
+        pairs = {a: ("keep", "a" * 64, "VERIFIED", "0"), b: ("drop", "-", "FAIL", "0")}
+        rows = [self.row(*a, cls="g18"), self.row(*a, cls="g16", vs="c" * 64)]     # g18 reads its own row: the g16 text is not judged here
+        self.assertEqual(vs_exact_problems(rows, pairs, cls="g18"), [])
+        self.assertIn("no g18 row", vs_exact_problems([self.row(*a, cls="g16")], pairs, cls="g18")[0])
+        self.assertIn("not the checked one", vs_exact_problems([self.row(*a, cls="*", vs="c" * 64)], pairs, cls="g18")[0])
+        # a pair dropped on g18 may keep the rows of a class whose own record keeps it, never an every-Mac row (g18 would read it)
+        self.assertIn("dropped pair", vs_exact_problems(rows + [self.row(*b, cls="g16")], pairs, cls="g18")[0])
+        self.assertEqual(vs_exact_problems(rows + [self.row(*b, cls="g16")], pairs, cls="g18", kept_elsewhere={"g16": {b}}), [])
+        self.assertIn("dropped pair", vs_exact_problems(rows + [self.row(*b, cls="*")], pairs, cls="g18", kept_elsewhere={"g16": {b}})[0])
+
+    def test_twin_closure_for_g18(self):
+        a, b = ("a1" * 8, "b1" * 8), ("a2" * 8, "b2" * 8)
+        pairs = {a: ("keep", "a" * 64, "VERIFIED", "0"), b: ("keep", "a" * 64, "VERIFIED", "0")}
+        one = [self.row(*a, variant="mipstats", cls="g18")]
+        self.assertEqual(len(twin_open(one, pairs, G18)), 1)
+        self.assertEqual(twin_open(one, pairs), [])                                   # the laptop does not read g18 rows
+        self.assertEqual(twin_open(one + [self.row(*b, variant="twin", cls="*")], pairs, G18), [])
 
 
 def denyfail_rows():

@@ -36,6 +36,35 @@ def g17twin_apply(lines):
     rec = [l.split("\t") for l in open(os.path.join(HERE, "data", "g17twin019.tsv")).read().splitlines() if l and not l.startswith("#")]
     drop = {tuple(c[1:4]) for c in rec if c[0] == "drop"}
     return [l for l in lines if not (l.startswith("gfx\t") and tuple(l.split("\t")[i] for i in (5, 6, 16)) in drop)]
+
+
+def g18val_apply(raw, lines):
+    """v1.4.8 g18val (M6 box 2, 2026-12-04): the M6 (g18) row set on top of ctlvs_apply. raw = the 01.007 rows before ctlvs_apply.
+    Record tests/data/g18val019.tsv (hashes only): `pair ... drop` = the class g18 reads no row of the pair (its g18 rows out; an
+    every-Mac row becomes the `split` class rows for g16 / g17); `row` = a pre-ctlvs row back as class g18 with its regenerated vertex text."""
+    rec = [l.split("\t") for l in open(os.path.join(HERE, "data", "g18val019.tsv")).read().splitlines() if l and not l.startswith("#")]
+    drop = {(c[1], c[2]) for c in rec if c[0] == "pair" and c[3] == "drop"}
+    split = {}
+    for c in rec:
+        if c[0] == "split": split.setdefault((c[1], c[2], c[4]), []).append(c[3])
+    out = []
+    for l in lines:
+        f = l.split("\t")
+        if f[0] != "gfx" or len(f) != 20 or (f[5], f[6]) not in drop or f[16] not in ("g18", "*"):
+            out.append(l); continue
+        for k in (split.get((f[5], f[6], f[7]), []) if f[16] == "*" else []):
+            out.append("\t".join(f[:16] + [k] + f[17:]))
+    for c in rec:
+        if c[0] != "row":
+            continue
+        src = [l.split("\t") for l in raw if l.startswith("gfx\t")]
+        src = [f for f in src if (f[5], f[6], f[16], f[15], f[7]) == (c[1], c[2], c[3], c[4], c[6])]
+        assert src and all(f[8] == c[8] for f in src), c[1:3]           # the fragment text never changes
+        for f in src:
+            out.append("\t".join(f[:7] + [c[7]] + f[8:15] + [c[5], "g18"] + f[17:]))
+    return out
+
+
 # level-file sha256 prefixes of 01.019 (box 3, hashes only): two Sky Garden files unchanged since 01.007, and the two files that
 # changed (the Apes level, the third Sky Garden file) whose rows were re-derived on 01.019
 EU_SRC_OK = ("3819560bb4b3b6a5", "b2d5f51399aa8c0c", "b9e4fc7ba22ff4de", "f844e2822fb48760")
@@ -171,7 +200,7 @@ class AstroEUProfile(unittest.TestCase):
         for f in ("metal-gfx-pairs.tsv", "metal-shaders.tsv"):
             jp, eu = lines(JP, f, data), lines(EU, f, data)
             if f == "metal-gfx-pairs.tsv":   # v1.4.7 grass019 (USER 2026-12-03): the 01.019 list = the 01.007 rows with the recorded VS regeneration
-                jp = g17twin_apply(ctlvs_apply(jp))   # + v1.4.8 g17twin drops
+                jp = g17twin_apply(g18val_apply(jp, ctlvs_apply(jp)))   # + v1.4.8 g18val rows, g17twin drops
             self.assertLessEqual(set(jp), set(eu), f)
             for l in sorted(set(eu) - set(jp)):
                 c = l.split("\t")

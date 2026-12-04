@@ -514,10 +514,10 @@ gfx	18cb4bc6ef63d6bb/1d32563db057a71b	g17	off:dropped-correctness:vsexact-unvali
 gfx	18cb4bc6ef63d6bb/1d32563db057a71b	g18	off:untested-g18	0
 gfx	18fc8519b7cb5757/4642e7e81f1ac5bd	g16	off:untested-g16	0
 gfx	18fc8519b7cb5757/4642e7e81f1ac5bd	g17	off:untested-g17	0
-gfx	18fc8519b7cb5757/4642e7e81f1ac5bd	g18	ship	1
+gfx	18fc8519b7cb5757/4642e7e81f1ac5bd	g18	off:dropped-correctness:g18val-pair-1204	1
 gfx	18fc8519b7cb5757/8f609416c7698be1	g16	off:untested-g16	0
 gfx	18fc8519b7cb5757/8f609416c7698be1	g17	off:untested-g17	0
-gfx	18fc8519b7cb5757/8f609416c7698be1	g18	ship	1
+gfx	18fc8519b7cb5757/8f609416c7698be1	g18	off:dropped-correctness:g18val-pair-1204	1
 gfx	1b5ea1831365dac8/1fa874d9cf9f12cd	g16	off:dropped-correctness:vsexact-twin-1203	1
 gfx	1b5ea1831365dac8/1fa874d9cf9f12cd	g17	off:dropped-correctness:vsexact-twin-1203	1
 gfx	1b5ea1831365dac8/1fa874d9cf9f12cd	g18	off:dropped-correctness:vsexact-twin-1203	1
@@ -700,7 +700,7 @@ gfx	3cf02220db3359e2/402b493edc1ea34d	g17	off:untested-g17	0
 gfx	3cf02220db3359e2/402b493edc1ea34d	g18	ship	1
 gfx	3f2832fab9d5abac/95750ccadb30989a	g16	off:dropped-correctness:b66a26e	0
 gfx	3f2832fab9d5abac/95750ccadb30989a	g17	off:dropped-correctness:g17twin-1204	1
-gfx	3f2832fab9d5abac/95750ccadb30989a	g18	ship	1
+gfx	3f2832fab9d5abac/95750ccadb30989a	g18	off:dropped-correctness:g18val-twin-1204	1
 gfx	3f716856e6b360ef/d39c14b6aa105370	g16	off:dropped-correctness:9d9b5ca	0
 gfx	3f716856e6b360ef/d39c14b6aa105370	g17	off:untested-g17	0
 gfx	3f716856e6b360ef/d39c14b6aa105370	g18	off:dropped-correctness:9d9b5ca	0
@@ -997,7 +997,7 @@ gfx	705290fd687d3ed4/2c3285a01c873e0b	g17	ship	1
 gfx	705290fd687d3ed4/2c3285a01c873e0b	g18	ship	1
 gfx	705290fd687d3ed4/3335e87da3837901	g16	off:untested-g16	0
 gfx	705290fd687d3ed4/3335e87da3837901	g17	off:untested-g17	0
-gfx	705290fd687d3ed4/3335e87da3837901	g18	ship	1
+gfx	705290fd687d3ed4/3335e87da3837901	g18	off:dropped-correctness:g18val-notext-1204	1
 gfx	705290fd687d3ed4/35ae540fad5f8844	g16	off:dropped-correctness:vsexact-twin-1203	1
 gfx	705290fd687d3ed4/35ae540fad5f8844	g17	off:dropped-correctness:vsexact-twin-1203	1
 gfx	705290fd687d3ed4/35ae540fad5f8844	g18	off:dropped-correctness:vsexact-twin-1203	1
@@ -1009,7 +1009,7 @@ gfx	705290fd687d3ed4/43400243d898916e	g17	off:dropped-correctness:vsexact-fail-1
 gfx	705290fd687d3ed4/43400243d898916e	g18	off:dropped-correctness:vsexact-fail-1203	1
 gfx	705290fd687d3ed4/49404d6f926e8e66	g16	off:untested-g16	0
 gfx	705290fd687d3ed4/49404d6f926e8e66	g17	off:untested-g17	0
-gfx	705290fd687d3ed4/49404d6f926e8e66	g18	ship	1
+gfx	705290fd687d3ed4/49404d6f926e8e66	g18	off:dropped-correctness:g18val-twin-1204	1
 gfx	705290fd687d3ed4/680625cc007f4382	g16	ship	1
 gfx	705290fd687d3ed4/680625cc007f4382	g17	ship	1
 gfx	705290fd687d3ed4/680625cc007f4382	g18	ship	1
@@ -1150,7 +1150,7 @@ gfx	855e7b58bdaeeb7d/f7fd087c07c30481	g17	off:untested-g17	0
 gfx	855e7b58bdaeeb7d/f7fd087c07c30481	g18	ship	0
 gfx	86f0bf118088c31f/62b6a2f858ebaeb4	g16	off:untested-g16	0
 gfx	86f0bf118088c31f/62b6a2f858ebaeb4	g17	off:untested-g17	0
-gfx	86f0bf118088c31f/62b6a2f858ebaeb4	g18	ship	1
+gfx	86f0bf118088c31f/62b6a2f858ebaeb4	g18	off:dropped-correctness:g18val-twin-1204	1
 gfx	8d47e44f940f0721/656281cc191d3111	g16	ship	1
 gfx	8d47e44f940f0721/656281cc191d3111	g17	ship	1
 gfx	8d47e44f940f0721/656281cc191d3111	g18	ship	1
@@ -1315,10 +1315,10 @@ gfx	c52e4bd00f25a562/ff0a32973dbd6617	g17	ship	0
 gfx	c52e4bd00f25a562/ff0a32973dbd6617	g18	off:untested-g18	0
 gfx	c59eca3b602dcfde/14b7435e4afeaf6d	g16	off:dropped-correctness:vsexact-twin-1203	1
 gfx	c59eca3b602dcfde/14b7435e4afeaf6d	g17	off:dropped-correctness:vsexact-twin-1203	1
-gfx	c59eca3b602dcfde/14b7435e4afeaf6d	g18	off:dropped-correctness:vsexact-twin-1203	1
+gfx	c59eca3b602dcfde/14b7435e4afeaf6d	g18	ship	1
 gfx	c59eca3b602dcfde/e364ee4d1c684587	g16	off:dropped-correctness:vsexact-twin-1203	1
 gfx	c59eca3b602dcfde/e364ee4d1c684587	g17	off:dropped-correctness:vsexact-twin-1203	1
-gfx	c59eca3b602dcfde/e364ee4d1c684587	g18	off:dropped-correctness:vsexact-twin-1203	1
+gfx	c59eca3b602dcfde/e364ee4d1c684587	g18	ship	1
 gfx	c66b4c691420883b/571b0e5a2ffeac00	g16	off:dropped-correctness:vsexact-fail-1203	1
 gfx	c66b4c691420883b/571b0e5a2ffeac00	g17	off:dropped-correctness:vsexact-fail-1203	1
 gfx	c66b4c691420883b/571b0e5a2ffeac00	g18	off:dropped-correctness:vsexact-fail-1203	1
