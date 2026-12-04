@@ -216,8 +216,16 @@ class CustomShaders(unittest.TestCase):
         self.assertEqual(sorted(eu), ["g16@os27", "g17@os27", "g18@os27"])
         # aeucompute2 (2026-12-01): g17 raised by the union run (new compute rows): 106 kernels matched, 21 compute overrides used
         self.assertEqual({c: (r["route"], r["min_kernels_matched"], r["min_pairs_matched"]) for c, r in eu.items()},
-                         {"g16@os27": ("underwater_aerial_garden", 101, 55), "g18@os27": ("underwater_aerial_garden", 64, 55),
-                          "g17@os27": ("underwater_aerial_garden", 101, 55)})       # cscapdeny (2026-12-03): kernel floors followed the pulled compute rows
+                         {"g16@os27": ("underwater_aerial_garden", 101, 55), "g18@os27": ("underwater_aerial_garden", 64, 52),
+                          "g17@os27": ("underwater_aerial_garden", 101, 52)})       # cscapdeny (2026-12-03): kernel floors followed the pulled compute rows
+        # v1.4.8 (USER OK 12-04 "Yes, lower + resume"): g17set + g18val left 5 matched pair keys and added 2: g17 / g18 pairs 55 -> 52,
+        # measured against the RC list of 271 listed pair keys; a list change without a floor review fails here
+        keys = {tuple(l.split("\t")[5:7]) for l in open(os.path.join(G.HERE, "..", "..", "games", "PPSA21567", "metal-gfx-pairs.tsv")) if l.startswith("gfx\t")}
+        self.assertEqual(len(keys), 271)
+        for c in ("g17@os27", "g18@os27"):
+            self.assertIn("USER OK 12-04", eu[c]["reason"]); self.assertIn("7 inexact M5 pairs back to KK", eu[c]["reason"])
+            self.assertIn("pairs matched 55 -> 52", eu[c]["reason"])
+            self.assertLessEqual(eu[c]["min_pairs_matched"], len(keys))
         # ctlvs (USER OK 2026-12-03 "yes lower the floors"): the 45 pairs the grass-flicker fix dropped deliberately leave every class's pair floor
         for c in eu:
             self.assertIn("USER OK 12-03", eu[c]["reason"]); self.assertIn("45 pairs dropped deliberately", eu[c]["reason"])
