@@ -428,6 +428,16 @@ class FlowersOff(Base):
         base = self.plan([], tid="PPSA00002"); pl = self.plan(["--flowers", "off"], tid="PPSA00002")
         self.assertEqual(pl.words(), base.words()); self.assertTrue(any("no flowers draw-skip rows" in w for w in pl.warnings))
 
+    def test_off_says_when_rows_are_over_kytys_level_limit(self):
+        # Kyty keeps at most KYTY_MAX_PAIRS skip rows per level: without the keys too, rows past it are named, never dropped silently
+        with open(os.path.join(self.d, "games", "PPSA00001", "game.tsv"), "a") as f:
+            for i in range(S.KYTY_MAX_PAIRS + 3):
+                f.write("drawskip\tlv3\tflowers\tvs=%016x\tps=-\n" % (i + 1))
+        pl = self.plan(["--flowers", "off"])
+        self.assertEqual(len([l for l in self.table(pl) if l.startswith("skip\tlv3\t")]), S.KYTY_MAX_PAIRS)
+        self.assertTrue(any("flowers off: WARNING: 3 drawskip rows over Kyty's %d per level left out: lv3(3)" % S.KYTY_MAX_PAIRS in w
+                            for w in pl.warnings), pl.warnings)
+
     def test_bad_value_refused_exit_2(self):
         for bad in ("none", "OFF", "yes"):
             with self.assertRaises(run.Refuse, msg=bad) as c: self.plan(["--flowers", bad])

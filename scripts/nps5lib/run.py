@@ -597,7 +597,8 @@ def scenery_overlay(plan, p, opts, environ, scratch, app0, dry, gpu="kyty"):
         tb = _scene_paths(sc, scratch, p.id)[1]
         if not dry:
             try:
-                sc.write_skip_table(tb, [], {c: 0 if c == "flowers" else 100 for c in sc.CATS}, fskips)
+                res = sc.write_skip_table(tb, [], {c: 0 if c == "flowers" else 100 for c in sc.CATS}, fskips)
+                plan.warnings += ["flowers off: %s" % l for l in sc.table_note(res)]   # rows over Kyty's per-level limit are said, not lost silently
             except OSError as e:
                 plan.warnings.append("WARNING: flowers off not applied, flowers stay on: %s" % (e.strerror or e)); fskips = []
         if fskips:
