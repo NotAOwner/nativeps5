@@ -655,6 +655,7 @@ def compose(tid, opts, environ=None, g=None):
         if row is None:
             raise Refuse("scene %s is not defined in %s/scenes.tsv" % (scene, p.id), 2)
         row = g.scene_dict(row)
+        row["args"] = row["args"].replace("{dir}", p.dir)      # {dir}: the game's profile folder (a scene's env: word may name a file kept in it)
     tag = opts.get("tag") or environ.get("NPS5_RUN_TAG") or time.strftime("%Y%m%d-%H%M%S")
     for what, v in (("--tag", tag), ("--save", opts.get("save") or arm["pieces"].get("save")), ("scene save", (row or {}).get("save") or None)):
         if v is not None and v != "-" and not re.fullmatch(NAME_RE, v):

@@ -1,5 +1,7 @@
 # name, args, pad, until, secs, save, description. See games/README.md. Pad: `-`, a file in pad/, or an inline `ms:action;...` script.
-# This title has no level argument (`-lvl` is ASTRO BOT's): a level is reached as a PS5 activity, i.e. a game intent
-# (env:NPS5_GAME_INTENT, the recomp runtime hands it to the title as the home screen would). Activity ids: the title's own UDS data.
+# A level starts directly: the game's debug launch path takes `-lvl <level>` when a room is named (`-room pri`) and no `-sequence` is given. The overlay
+# folder levelargs/ holds the args.txt that does that (option names only); never add -sequence, never drop -mode product, never set -debugInput true (the loader stalls).
+# `--until scene:<level>` never fires for a *_main level (use time:N); the game's own line `LoadLevelResources: <level>` is in run.out. Use a COPY of your save (--save).
 title	-	-	scene:title_new	60	new	Title screen
+level:*	-skipIntro -lvl {name} env:NPS5_OVERLAY_DIR={dir}/levelargs	-	time:120	170	-	Any level folder by name (for example jetpack_mini_12_main, climbing_mini_11_main); needs a save past the opening, use a copy
 activity:*	-skipIntro env:NPS5_GAME_INTENT=launchActivity:activityId={name}	-	time:120	150	-	Any activity by its id (needs a save past the opening and a runtime with game intents: not in v1.4.7, where the title stays in the hub)

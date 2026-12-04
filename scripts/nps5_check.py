@@ -335,7 +335,7 @@ def check_baseline_list(data):
 # shared shader lists (nps5 cache share): games/<title id>/contrib/<date>-<8 hex>.kyplst with its .verified record
 CONTRIB_RE = re.compile(r"^games/((?:PPSA|CUSA|PCAS|PLAS)\d{5})/contrib/\d{4}-\d{2}-\d{2}-[0-9a-f]{8}\.kyplst(\.verified)?$")
 # pad scripts (input timings only): games/<title id>/pad/<name>.vpad
-PROFILE_PAD_RE = re.compile(r"^games/(?:PPSA|CUSA|PCAS|PLAS)\d{5}/pad/[A-Za-z0-9_.-]+\.vpad$")
+PROFILE_PAD_RE = re.compile(r"^games/(?:PPSA|CUSA|PCAS|PLAS)\d{5}/(?:pad/[A-Za-z0-9_.-]+\.vpad|levelargs/args\.txt)$")   # levelargs/args.txt: one line of launch option names
 KYPLST_MAGIC = b"KYPLST1\0"
 KYPLST_SECTIONS = {1, 2, 3, 4, 5, 6}   # info, levels, shaders, permutations, pipelines, files (the `<runtime>` entry of a UE5 list) (pipelineList.h in the kyty fork)
 KYPLST_MAX_BYTES, KYPLST_MAX_RAW = 4 << 20, 64 << 20   # the committed list is 70 kB; a section may not unpack to more than 64 MiB

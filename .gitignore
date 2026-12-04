@@ -22,6 +22,8 @@ __pycache__/
 !/games/*/smoke.tsv
 !/games/*/pad/
 !/games/*/pad/*.vpad
+!/games/*/levelargs/
+!/games/*/levelargs/args.txt
 !/games/*/validated.tsv
 !/games/*/pipelines.kyplst
 !/games/*/pipelines.kyplst.verified

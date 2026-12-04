@@ -167,6 +167,12 @@ class TestAllow(Base):
         self.assertFalse(any("changes what the check" in w for w in r.check("tree").warn))
 
 
+class TestProfileLevelArgs(Base):
+    def test_levelargs_file_is_a_profile_file_other_paths_in_it_are_not(self):
+        self.clean({"games/PPSA01325/levelargs/args.txt": b"-package -mode product -debugInput false -room pri\n"})
+        self.caught({"games/PPSA01325/levelargs/other.bin": b"x"}, "games/PPSA01325/levelargs/other.bin")
+
+
 def section(sid, raw, stored=None, raw_size=None):
     stored = zcompress(raw) if stored is None else stored
     return struct.pack("<IIQQQ", sid, 0, len(stored), len(raw) if raw_size is None else raw_size, 0) + stored

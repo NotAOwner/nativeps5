@@ -34,6 +34,8 @@ The folder holds:
   launch arguments, pad script (a file in `pad/` or an inline script), until (the target that ends the run, see
   `scripts/nps5lib/watch.py`), seconds (`<s>` or `<s>/<max>`), save name, description. `level:*` is a template row;
   `{name}` in it is filled from `level:<name>`.
+- **`levelargs/args.txt`** (optional): a one-line launch-argument file that a scene row mounts as `/app0/args.txt` (`env:NPS5_OVERLAY_DIR={dir}/levelargs`;
+  `{dir}` is this folder). Option names only.
 - **`pad/<name>.vpad`** (optional): pad scripts, input timings only.
 - **`bench.tsv`** (optional): benchmark routes for `nps5 bench`, one per line: name, scene (a `scenes.tsv` name),
   measured window (`marker:<m>+<s>`, `present:<scene>+<n>` or `<a>s..<b>s`), run class (`perf` or `func`),

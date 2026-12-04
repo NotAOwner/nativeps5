@@ -98,8 +98,20 @@ class T(unittest.TestCase):
         plan = run.compose(tid, opts, env)
         self.assertEqual(plan.env["NPS5_GAME_INTENT"], "launchActivity:activityId=world_a_01")
         self.assertEqual(plan.args, ["-skipIntro"])                     # env: words are never title arguments
-        with self.assertRaises(run.Refuse):
-            run.compose(*run.parse_args(["PPSA01325", "--scene", "level:x"]), env)   # the ASTRO-only -lvl row is gone
+
+    def test_playroom_level_scene_starts_a_level_with_the_args_overlay(self):
+        # prlvl 2026-12-04: -lvl works on the debug launch path when args.txt has -room pri and no -sequence
+        repo = os.path.join(HERE, "..")
+        env = dict(self.env, NPS5_GAMES_DIR=os.path.join(repo, "games"), NPS5_RUN_REASON="unit test")
+        open(os.path.join(self.d, "titles", "PPSA01325.env"), "w").write("APP0=/dump\nBIN=/b/native\n")
+        plan = run.compose(*run.parse_args(["PPSA01325", "--scene", "level:jetpack_mini_12_main"]), env)
+        self.assertEqual(plan.args, ["-skipIntro", "-lvl", "jetpack_mini_12_main"])
+        ov = plan.env["NPS5_OVERLAY_DIR"]
+        self.assertEqual(os.path.normpath(ov), os.path.normpath(os.path.join(repo, "games", "PPSA01325", "levelargs")))     # {dir} is the game's profile folder
+        words = open(os.path.join(ov, "args.txt")).read().split()
+        self.assertEqual(words, ["-package", "-mode", "product", "-debugInput", "false", "-room", "pri"])
+        self.assertNotIn("-sequence", words)                            # a sequence replaces the debug launch and never reads -lvl
+        self.assertEqual(plan.until, "time:120")                        # scene:<main level> never fires
 
     def test_scene_env_words(self):
         self.assertEqual(run.scene_env_words("-a env:K_1=v=w -b"), [("K_1", "v=w")])

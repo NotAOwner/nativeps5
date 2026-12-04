@@ -1,14 +1,16 @@
 # Astro's Playroom (`PPSA01325`)
 
 Game note. No game data is here and none is accepted; you need your own dump ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
-**Status (v1.4.7): preview.** Contributed by AsynchronousAI (nativeps5 pull requests #5 and #8, nativeps5-recomp #3 and #6,
+**Status (v1.4.7; level start v1.4.8): preview.** Contributed by AsynchronousAI (nativeps5 pull requests #5 and #8, nativeps5-recomp #3 and #6,
 nativeps5-kyty #3), reviewed and folded into v1.4.7.
 
 - **Version:** 01.905.000. Every dump form of that version works the same: its folder or its `.pkg`, with a SELF, fake-signed SELF or
   ELF eboot ([titles/README.md](../../titles/README.md)).
 - **Back end:** `kyty` (KytyPS5's renderer on KosmicKrisp).
-- **What runs:** the opening, the DualSense tour (touch pad included) and the hub (CPU Plaza). The four worlds are reached in the
-  game as PS5 activities; v1.4.7 has no way to start one from `nps5 run`, and their shaders are not in the warm list yet.
+- **What runs:** the opening, the DualSense tour (touch pad included) and the hub (CPU Plaza). A level starts directly with
+  `nps5 run PPSA01325 --scene level:<name>` (for example `level:jetpack_mini_12_main`; the profile's `levelargs/args.txt` is the game's
+  debug launch line: `-room pri` and `-lvl`, no `-sequence`). Use a copy of your save: the run writes it back. The start shows the
+  start area only; the shaders of that part are in the warm list (v1.4.8).
 - **Render size:** the macOS Graphics menu (and the recomp profile) offers native 4K (the default), 1440p, 1080p and 720p, and three
   MetalFX options that draw the scene at 1440p, 1080p or 720p and upscale it to 4K with the MetalFX spatial scaler. The game's own
   final colour pass and the HUD stay at full size.
@@ -30,5 +32,5 @@ nativeps5-kyty #3), reviewed and folded into v1.4.7.
 
 ## Known issues
 
-- The worlds beyond the hub have not been checked and their shaders are not prepared: expect short stutters on a first visit.
+- Only the start area of each level was walked for the warm list: expect short stutters later in a level on a first visit.
 - The picture has not been compared with the console beyond the hub; report anything that looks wrong with `nps5 bug-report`.
