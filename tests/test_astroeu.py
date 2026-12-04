@@ -111,13 +111,15 @@ class AstroEUProfile(unittest.TestCase):
 
     def test_physics_words_on_the_nps5_run_path(self):
         # v1.4.7: the recomp profile env reaches only the .app launcher, so the EU profile carries the same physics words for `nps5 run`
-        # (values as recomp v1.4.7 profiles/PPSA21567.json); 01.007 and every other title carry none (unchanged)
+        # (values as recomp v1.4.7 profiles/PPSA21567.json); 01.007 and every other title carry none (unchanged), except PPSA01325, which
+        # selects its own object dt clamp slots of its own recomp table (prphys 2026-12-04, test_game.PlayroomPhysClampTests)
         e = env(EU)
         self.assertEqual(e["NPS5_PHYS_SUBSTEP_WORLD_CLAMP"], "1")
         self.assertEqual(e["NPS5_PHYS_DTCLAMP_OBJ"], "all,a4502f90,a4502150,a454d6f0,a454cb30,a451d4c0,a109bb60")
         for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
             if tid != EU and os.path.isfile(os.path.join(game.REPO, "games", tid, "game.tsv")):
-                self.assertFalse([k for k in env(tid) if k.startswith("NPS5_PHYS_")], tid)
+                own = {"PPSA01325": ["NPS5_PHYS_DTCLAMP_OBJ", "NPS5_PHYS_LIVE_OBJONLY"]}.get(tid, [])
+                self.assertEqual([k for k in env(tid) if k.startswith("NPS5_PHYS_")], own, tid)
 
     def test_no_rows_of_changed_level_files(self):
         p = prof(EU)

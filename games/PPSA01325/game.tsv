@@ -66,4 +66,9 @@ env	NPS5_KYTY_TRACE=0	gpu=kyty	as PPSA21567: no trace
 env	NPS5_KYTY_STATS=10	gpu=kyty	as PPSA21567: stats line every 10 s
 env	KYTY_FLIGHTREC_ALLTHREADS=1	gpu=kyty	as PPSA21567: flight-recorder dumps (only when KYTY_FLIGHTREC is on) backtrace every thread
 env	KYTY_PIPELINE_LIST_TWINS=1	gpu=kyty	the list replay also builds every list pipeline with the pixel stage's other (mip-statistics) form (as PPSA21567, PPSA07631)
+# prphys 2026-12-04: the timestep shims feed the real frame dt (up to 1/30 s) into object updates the PS5 only ever ran at 1/60 s.
+# The word needs the recomp table rows of the same name (profiles/funcrepl/PPSA01325-timestep.json, nps5-one-recomp-v148-prphys);
+# an app built without them logs "no table entry in this build: no effect" and runs stock.
+env	NPS5_PHYS_DTCLAMP_OBJ=bigleafplant,acf7910,a248920	-	object dt clamps 1/60 s: the big-leaf plant update (flower ABAB flicker at low fps, the ASTRO BOT fix) the dynamic grass mover update (grass shaking) and the fan lift update (USER sank into the lift at ~30 fps, the ASTRO BOT wood-sink symptom), as the recomp profile
+env	NPS5_PHYS_LIVE_OBJONLY=1	-	the live physics key (NPS5_PHYS_LIVE_KEY=1, off unless a playtest sets it) toggles these object clamps on / off: this title has no world step shim, so the clamp / split world modes do not apply
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac

@@ -428,6 +428,37 @@ class PlayroomListTests(unittest.TestCase):
             self.assertEqual(game.Profile(os.path.join(d, "PPSA00001")).one("cache", "").split("\t")[0], "kind=journal")
 
 
+class PlayroomPhysClampTests(unittest.TestCase):
+    """prphys (2026-12-04): PPSA01325 selects its own three object dt clamp slots (big-leaf plant, dynamic grass mover, fan lift); the recomp table
+    of 01.905.000 defines exactly these. No Havok world clamp word for this title, and the ASTRO BOT selections do not leak in."""
+    WANT = "bigleafplant,acf7910,a248920"
+
+    def env(self, tid, gpu="kyty"):
+        p = game.Profile(os.path.join(game.REPO, "games", tid))
+        return {k: v for k, v, _ in game.compose_env(p, gpu)}
+
+    def test_playroom_selects_its_three_slots(self):
+        for gpu in ("kyty", "anyps5"):
+            e = self.env("PPSA01325", gpu)
+            self.assertEqual(e["NPS5_PHYS_DTCLAMP_OBJ"], self.WANT, gpu)
+            self.assertNotIn("NPS5_PHYS_SUBSTEP_WORLD_CLAMP", e)
+            # the live key (playtest only) toggles the object clamps; the key itself stays off by default
+            self.assertEqual(e.get("NPS5_PHYS_LIVE_OBJONLY"), "1", gpu)
+            self.assertNotIn("NPS5_PHYS_LIVE_KEY", e)
+
+    def test_other_titles_keep_their_selection(self):
+        self.assertEqual(self.env("PPSA21567")["NPS5_PHYS_DTCLAMP_OBJ"], "all,a4502f90,a4502150,a454d6f0,a454cb30,a451d4c0,a109bb60")
+        for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
+            if tid != "PPSA01325" and os.path.isfile(os.path.join(game.REPO, "games", tid, "game.tsv")):
+                self.assertNotIn("acf7910", self.env(tid).get("NPS5_PHYS_DTCLAMP_OBJ", ""), tid)
+                self.assertNotIn("NPS5_PHYS_LIVE_OBJONLY", self.env(tid), tid)
+
+    def test_register_row_present(self):
+        with open(os.path.join(game.REPO, "games", "PPSA01325", "promotions.tsv")) as f:
+            rows = [l.split("\t") for l in f if l.startswith("PPSA01325\t")]
+        self.assertIn("NPS5_PHYS_DTCLAMP_OBJ=" + self.WANT, [r[1] for r in rows])
+
+
 class GuardRowSmallMacTests(unittest.TestCase):
     """revfix 2026-12-03: a fixed NPS5_SELF_MEM_LIMIT_MB profile row above a Mac's own limit (37/48 of its RAM) refuses the title on
     that Mac, so a profile row is only for a title that targets 24 GB Macs. Every other title composes on a 16 GB and an 18 GB Mac
