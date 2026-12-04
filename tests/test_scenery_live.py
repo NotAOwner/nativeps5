@@ -176,26 +176,40 @@ class Keys(Base):
         self.assertFalse([l for l in open(path).read().splitlines() if l.startswith("level")])
 
     def test_table_never_exceeds_kytys_limits(self):
-        # 01.019 playtest: 98 `level` lines, Kyty keeps 64 and counted 34 "bad lines". The writer keeps the 64 levels with the most rows.
+        # 01.019 playtest: 98 `level` lines, Kyty (v1.4.7) kept 64 and counted 34 "bad lines". The writer keeps the KYTY_MAX_LEVELS levels
+        # with the most rows (34 more levels than the limit here, whatever the limit is).
         pr = lambda lv, cat: S.parse_row([lv, cat, "src=" + "0" * 64, "class=bg", "drop=" + KEY_F])
         sk = lambda lv, i: S.parse_skip([lv, "grass", "vs=%016x" % (i + 1), "ps=-"])
-        rows = [pr("lv%03d" % i, "flowers") for i in range(98)] + [pr("lv097", "grass"), pr("lv050", "moss")]
+        nl = S.KYTY_MAX_LEVELS + 34; last = "lv%03d" % (nl - 1)
+        rows = [pr("lv%03d" % i, "flowers") for i in range(nl)] + [pr(last, "grass"), pr("lv050", "moss")]
         skips = [sk("lv000", i) for i in range(S.KYTY_MAX_PAIRS + 3)]
         path = os.path.join(self.d, "t.tsv")
         res = S.write_skip_table(path, [], {c: 100 for c in S.CATS}, skips, rows)
         tb = open(path).read().splitlines()
         lv = [l.split("\t")[1] for l in tb if l.startswith("level\t")]
         self.assertEqual(len(lv), S.KYTY_MAX_LEVELS); self.assertEqual(lv, sorted(lv))
-        self.assertIn("lv000", lv); self.assertIn("lv097", lv); self.assertIn("lv050", lv)      # most rows first (skip rows count too)
-        self.assertEqual(len(res["left_out"]), 98 - S.KYTY_MAX_LEVELS); self.assertNotIn("lv097", res["left_out"])
+        self.assertIn("lv000", lv); self.assertIn(last, lv); self.assertIn("lv050", lv)      # most rows first (skip rows count too)
+        self.assertEqual(len(res["left_out"]), 34); self.assertNotIn(last, res["left_out"])
         self.assertEqual(sum(l.startswith("skip\t") for l in tb), S.KYTY_MAX_PAIRS); self.assertEqual(res["dropped"], [("lv000", 3)])
         note = S.table_note(res)
-        self.assertIn("64 of 98 levels", note[0]); self.assertIn("3 drawskip rows", note[1])
+        self.assertIn("%d of %d levels" % (S.KYTY_MAX_LEVELS, nl), note[0]); self.assertIn("3 drawskip rows", note[1])
         # every line is one Kyty's parser takes (sceneSkip.h ParseTable rules, mirrored)
         for l in tb[1:]:
             f = l.split("\t")
             self.assertIn((f[0], len(f)), {("start", 2), ("skip", 5), ("level", 3), ("preset", 3)})
         self.assertEqual(S.table_note(S.write_skip_table(path, [], {c: 100 for c in S.CATS}, [], rows[:3])), [])
+
+    def test_mesh_rows_reach_the_table(self):
+        # n= narrows a row to one index count (one mesh of a shared pair); the table carries it as Kyty's 6th field, pair rows keep 5
+        sk = lambda cats, ps, n=None: S.parse_skip(["lv", cats, "vs=" + "c" * 16, ps] + (["n=%d" % n] if n else []))
+        skips = [sk("grass", "ps=" + "d" * 16, 3072), sk("grass", "ps=" + "d" * 16, 96), sk("moss", "ps=-")]
+        path = os.path.join(self.d, "t.tsv")
+        S.write_skip_table(path, [], {c: 100 for c in S.CATS}, skips, [])
+        tb = [l for l in open(path).read().splitlines() if l.startswith("skip\t")]
+        self.assertEqual(tb, ["skip\tlv\tgrass\t%s\t%s\tn=3072" % ("c" * 16, "d" * 16), "skip\tlv\tgrass\t%s\t%s\tn=96" % ("c" * 16, "d" * 16),
+                              "skip\tlv\tmoss\t%s\t-" % ("c" * 16)])
+        self.assertIn("3 instant shader-pair rows (2 of them one mesh each)", S.keys_note(skips))
+        self.assertNotIn("mesh", S.keys_note(skips[2:]))
 
     def test_keys_need_kyty_and_category_rows(self):
         pl = self.plan(["--scenery-keys", "on", "--gpu", "anyps5"])

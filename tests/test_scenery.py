@@ -227,6 +227,14 @@ class NewForms(unittest.TestCase):
     def test_drawskip(self):
         r = S.parse_skip(["lv", "grass+flowers", "vs=" + "a" * 16, "ps=-"]); self.assertEqual((r["cats"], r["ps"]), (("flowers", "grass"), None))
         self.assertEqual(S.parse_skip(["lv", "moss", "vs=" + "a" * 16, "ps=" + "b" * 16])["ps"], "b" * 16)
+        self.assertIsNone(S.parse_skip(["lv", "moss", "vs=" + "a" * 16, "ps=-"])["n"])
+        self.assertEqual(S.parse_skip(["lv", "moss", "vs=" + "a" * 16, "ps=" + "b" * 16, "n=3072"])["n"], 3072)
+        self.assertEqual(S.parse_skip(["lv", "moss", "vs=" + "a" * 16, "ps=-", "n=4294967295"])["n"], 0xffffffff)
+        for bad in (["lv", "grass", "vs=" + "a" * 16, "ps=-", "n=0"], ["lv", "grass", "vs=" + "a" * 16, "ps=-", "n=4294967296"],
+                    ["lv", "grass", "vs=" + "a" * 16, "ps=-", "n=12x"], ["lv", "grass", "vs=" + "a" * 16, "ps=-", "n="],
+                    ["lv", "grass", "vs=" + "a" * 16, "ps=-", "c=12"], ["lv", "grass", "vs=" + "a" * 16, "ps=-", "n=012"],
+                    ["lv", "grass", "vs=" + "a" * 16, "ps=-", "n=1", "x"]):
+            with self.assertRaises(ValueError, msg=str(bad)): S.parse_skip(bad)
         for bad in (["lv", "grass", "vs=" + "a" * 16], ["lv", "grass+grass", "vs=" + "a" * 16, "ps=-"], ["lv", "trees", "vs=" + "a" * 16, "ps=-"],
                     ["lv", "grass", "vs=xyz", "ps=-"], ["lv", "grass", "vs=" + "a" * 16, "ps=12"], ["a/b", "grass", "vs=" + "a" * 16, "ps=-"]):
             with self.assertRaises(ValueError, msg=str(bad)): S.parse_skip(bad)

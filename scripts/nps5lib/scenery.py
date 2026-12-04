@@ -29,7 +29,8 @@ Category rows (perf mode, schema types `scenery` extended, `sceneryset`, `drawsk
   (cat column = reduced / minimal) keep parsing and give the same bytes as before.
   sceneryset <preset> <cat>[=<keep percent>][,<cat>...]    reduced | minimal | balanced | performance: which categories a preset removes;
   `=N` keeps N percent of that category's removable objects (the same ones every run: ranked by sha256 of the object id).
-  drawskip <level> <cat>[+<cat>] vs=<hash16> ps=<hash16|->  (Kyty instant skip table, written to KYTY_SCENE_SKIP_FILE by run.py)
+  drawskip <level> <cat>[+<cat>] vs=<hash16> ps=<hash16|-> [n=<index count>]  (Kyty instant skip table, written to KYTY_SCENE_SKIP_FILE
+  by run.py; n= narrows the row to the draws of that index count = one mesh of a program pair that other objects share)
   Setting grammar: full | reduced | minimal | balanced | performance | custom:<cat>[+<cat>...].
 
 Safety rules (every one is a test): whole <LevelObject> blocks are removed and every other byte is kept (CRLF, order, resources);
@@ -182,11 +183,16 @@ def valid_setting(setting):
 
 
 def parse_skip(cols):
-    """`drawskip` columns -> dict(level, cats (tuple), vs, ps (None for '-')). Raises ValueError."""
+    """`drawskip` columns -> dict(level, cats (tuple), vs, ps (None for '-'), n (index count or None)). Raises ValueError."""
     w = " ".join(cols).split()
-    if len(w) != 4:
-        raise ValueError("needs <level> <cat>[+<cat>] vs=<hash16> ps=<hash16|->")
-    level, cats, vs, ps = w
+    if len(w) not in (4, 5):
+        raise ValueError("needs <level> <cat>[+<cat>] vs=<hash16> ps=<hash16|-> [n=<index count>]")
+    level, cats, vs, ps = w[:4]
+    n = None
+    if len(w) == 5:
+        if not re.fullmatch(r"n=[1-9][0-9]{0,9}", w[4]) or int(w[4][2:]) > 0xffffffff:
+            raise ValueError("n=<index count 1..4294967295> expected")
+        n = int(w[4][2:])
     _level_name(level)
     cl = cats.split("+")
     if not cl or any(c not in CATS for c in cl) or len(set(cl)) != len(cl):
@@ -195,7 +201,7 @@ def parse_skip(cols):
         raise ValueError("vs=<16 hex digits> expected")
     if not re.fullmatch(r"ps=([0-9a-f]{16}|-)", ps):
         raise ValueError("ps=<16 hex digits> or ps=- expected")
-    return dict(level=level, cats=tuple(sorted(cl)), vs=vs[3:], ps=None if ps == "ps=-" else ps[3:])
+    return dict(level=level, cats=tuple(sorted(cl)), vs=vs[3:], ps=None if ps == "ps=-" else ps[3:], n=n)
 
 
 def mask_rows(rows, cats, skip_levels=()):
@@ -840,19 +846,21 @@ def keys_note(skips):
     """The launch line that says when the number keys take effect (v1.4.6: a USER playtest read Kyty's "0 shader pairs active" as
     "the keys do nothing"). Pure."""
     if skips:
-        return "keys: 4 help, 5 preset, 6-9 categories; %d instant shader-pair rows act at once, the level files at the next level load" % len(skips)
+        mesh = sum(1 for k in skips if k.get("n"))
+        return "keys: 4 help, 5 preset, 6-9 categories; %d instant shader-pair rows%s act at once, the level files at the next level load" % (
+            len(skips), " (%d of them one mesh each)" % mesh if mesh else "")
     return ("keys: 4 help, 5 preset, 6-9 categories; they change the level files, so a change shows when a level is entered again "
             "(no instant rows ship: Kyty's \"0 shader pairs active\" is expected)")
 
 
-KYTY_MAX_LEVELS = 64       # Kyty sceneSkip.h kMaxLevels: `level` lines past this many are counted as bad lines and ignored
-KYTY_MAX_PAIRS = 64        # Kyty sceneSkip.h kMaxPairs: `skip` rows per scene past this many are dropped
+KYTY_MAX_LEVELS = 128      # Kyty sceneSkip.h kMaxLevels (v1.4.8 Kyty; 64 before): `level` lines past this many are counted as bad lines and ignored
+KYTY_MAX_PAIRS = 128       # Kyty sceneSkip.h kMaxPairs (v1.4.8 Kyty; 64 before): `skip` rows per scene past this many are dropped
 
 
 def write_skip_table(path, presets, start, skips=(), rows=()):
     """The table Kyty reads (KYTY_SCENE_SKIP_FILE; atomic). presets = [(name, {cat: keep})] in the preset-key (5) cycle order (full is implicit first),
     start = the launch mask, skips = parsed `drawskip` rows. Lines (tab separated):
-      preset <name> <cat=keep,...>      start <cat=keep,...>      skip <level> <cat+cat> <vs hash16> <ps hash16 or ->
+      preset <name> <cat=keep,...>      start <cat=keep,...>      skip <level> <cat+cat> <vs hash16> <ps hash16 or -> [n=<index count>]
       level <level> <cat=instant|entry|both,...>   (help panel, key 4; from the category `rows` and the drawskip rows; levels sorted, categories in CATS order)
     Kyty keeps at most KYTY_MAX_LEVELS `level` lines (the rest were "bad lines": 34 of 98 levels in the 01.019 playtest) and KYTY_MAX_PAIRS `skip`
     rows per level, so the writer never writes more: the levels with the most category + drawskip rows keep their help line (ties by name), the
@@ -866,7 +874,8 @@ def write_skip_table(path, presets, start, skips=(), rows=()):
         if per[k["level"]] >= KYTY_MAX_PAIRS:
             dropped[k["level"]] += 1; continue
         per[k["level"]] += 1; kept.append(k)
-    out += ["skip\t%s\t%s\t%s\t%s" % (k["level"], "+".join(k["cats"]), k["vs"], k["ps"] or "-") for k in kept]
+    out += ["skip\t%s\t%s\t%s\t%s%s" % (k["level"], "+".join(k["cats"]), k["vs"], k["ps"] or "-", "\tn=%d" % k["n"] if k.get("n") else "")
+            for k in kept]
     hows = level_hows(rows, kept)
     weight = collections.Counter(r["level"] for r in rows if r.get("cat")) + per
     ranked = sorted(hows, key=lambda lv: (-weight[lv], lv))
