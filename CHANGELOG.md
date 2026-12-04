@@ -3,6 +3,10 @@
 Changes across the four repositories (this one, `nativeps5-recomp`, `nativeps5-kyty`, `nativeps5-anyps5`); the
 pinned commits are in [components.lock](components.lock).
 
+## Unreleased
+
+- **ASTRO BOT EU 01.019 on M5 Macs: 7 graphics pairs back to KosmicKrisp (list).** On M5 (class g17) their pixel program runs in both its LOD-statistics and its plain form, but only the LOD-statistics form had our text, the one-sided case behind the v1.4.7 long-grass flicker; the rows leave the g17 list (tests/data/g17twin019.tsv), no shader text changes.
+
 ## v1.4.7
 
 **Update note: every title needs `nps5 build` again.** `nativeps5-recomp`, `nativeps5-kyty` and `nativeps5-anyps5` all move to `v1.4.7` together with this repository (components.lock); they must be updated as a set, because the translator now routes four more AGC calls to Kyty. The Kyty codegen fingerprint is unchanged (`fp-549e3f88`), so shader caches stay valid. ASTRO BOT also needs `nps5 cache prepare <id>` once for the new shader lists, and SAROS once for its bigger list.

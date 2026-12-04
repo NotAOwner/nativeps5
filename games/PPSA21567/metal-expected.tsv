@@ -357,7 +357,7 @@ gfx	026e853f3b5509ee/401696b17c518b18	g16	ship	0
 gfx	026e853f3b5509ee/401696b17c518b18	g17	off:untested-g17	0
 gfx	026e853f3b5509ee/401696b17c518b18	g18	off:untested-g18	0
 gfx	026e853f3b5509ee/e602ff76cc22b05e	g16	ship	0
-gfx	026e853f3b5509ee/e602ff76cc22b05e	g17	ship	0
+gfx	026e853f3b5509ee/e602ff76cc22b05e	g17	off:dropped-correctness:g17twin-1204	0
 gfx	026e853f3b5509ee/e602ff76cc22b05e	g18	off:untested-g18	0
 gfx	029f39ac57753bc7/7e08c3be126f0998	g16	off:untested-g16	0
 gfx	029f39ac57753bc7/7e08c3be126f0998	g17	off:untested-g17	0
@@ -402,7 +402,7 @@ gfx	0d89a0d7dd424900/401696b17c518b18	g16	ship	0
 gfx	0d89a0d7dd424900/401696b17c518b18	g17	off:untested-g17	0
 gfx	0d89a0d7dd424900/401696b17c518b18	g18	off:untested-g18	0
 gfx	0d89a0d7dd424900/43fb7bde0c624681	g16	ship	0
-gfx	0d89a0d7dd424900/43fb7bde0c624681	g17	ship	0
+gfx	0d89a0d7dd424900/43fb7bde0c624681	g17	off:dropped-correctness:g17twin-1204	0
 gfx	0d89a0d7dd424900/43fb7bde0c624681	g18	off:untested-g18	0
 gfx	0d89a0d7dd424900/52285e3cc30fd4b2	g16	off:dropped-correctness:9d9b5ca	0
 gfx	0d89a0d7dd424900/52285e3cc30fd4b2	g17	off:untested-g17	0
@@ -414,7 +414,7 @@ gfx	0d89a0d7dd424900/abc1761fbeec8021	g16	ship	0
 gfx	0d89a0d7dd424900/abc1761fbeec8021	g17	off:untested-g17	0
 gfx	0d89a0d7dd424900/abc1761fbeec8021	g18	ship	0
 gfx	0d89a0d7dd424900/e602ff76cc22b05e	g16	ship	0
-gfx	0d89a0d7dd424900/e602ff76cc22b05e	g17	ship	0
+gfx	0d89a0d7dd424900/e602ff76cc22b05e	g17	off:dropped-correctness:g17twin-1204	0
 gfx	0d89a0d7dd424900/e602ff76cc22b05e	g18	off:untested-g18	0
 gfx	1000886f58638b27/619ea7398bbe9bff	g16	off:dropped-correctness:b66a26e	0
 gfx	1000886f58638b27/619ea7398bbe9bff	g17	off:untested-g17	0
@@ -660,7 +660,7 @@ gfx	382509227e3223e9/401696b17c518b18	g16	ship	0
 gfx	382509227e3223e9/401696b17c518b18	g17	off:untested-g17	0
 gfx	382509227e3223e9/401696b17c518b18	g18	off:untested-g18	0
 gfx	382509227e3223e9/e602ff76cc22b05e	g16	ship	0
-gfx	382509227e3223e9/e602ff76cc22b05e	g17	ship	0
+gfx	382509227e3223e9/e602ff76cc22b05e	g17	off:dropped-correctness:g17twin-1204	0
 gfx	382509227e3223e9/e602ff76cc22b05e	g18	off:untested-g18	0
 gfx	383bf9ae9d27e23b/001316dd13bb9dc4	g16	ship	0
 gfx	383bf9ae9d27e23b/001316dd13bb9dc4	g17	off:untested-g17	0
@@ -699,7 +699,7 @@ gfx	3cf02220db3359e2/402b493edc1ea34d	g16	off:untested-g16	0
 gfx	3cf02220db3359e2/402b493edc1ea34d	g17	off:untested-g17	0
 gfx	3cf02220db3359e2/402b493edc1ea34d	g18	ship	1
 gfx	3f2832fab9d5abac/95750ccadb30989a	g16	off:dropped-correctness:b66a26e	0
-gfx	3f2832fab9d5abac/95750ccadb30989a	g17	ship	1
+gfx	3f2832fab9d5abac/95750ccadb30989a	g17	off:dropped-correctness:g17twin-1204	1
 gfx	3f2832fab9d5abac/95750ccadb30989a	g18	ship	1
 gfx	3f716856e6b360ef/d39c14b6aa105370	g16	off:dropped-correctness:9d9b5ca	0
 gfx	3f716856e6b360ef/d39c14b6aa105370	g17	off:untested-g17	0
@@ -819,7 +819,7 @@ gfx	52118121e0953070/abc1761fbeec8021	g16	ship	1
 gfx	52118121e0953070/abc1761fbeec8021	g17	off:untested-g17	0
 gfx	52118121e0953070/abc1761fbeec8021	g18	ship	0
 gfx	52118121e0953070/e602ff76cc22b05e	g16	ship	0
-gfx	52118121e0953070/e602ff76cc22b05e	g17	ship	0
+gfx	52118121e0953070/e602ff76cc22b05e	g17	off:dropped-correctness:g17twin-1204	0
 gfx	52118121e0953070/e602ff76cc22b05e	g18	off:untested-g18	0
 gfx	52ed886c3e2db1a5/266ce5e7b839aab7	g16	ship	1
 gfx	52ed886c3e2db1a5/266ce5e7b839aab7	g17	ship	0
@@ -909,7 +909,7 @@ gfx	6131971dd956c85b/52285e3cc30fd4b2	g16	off:dropped-correctness:denyfail-1202	
 gfx	6131971dd956c85b/52285e3cc30fd4b2	g17	off:dropped-correctness:denyfail-1202	0
 gfx	6131971dd956c85b/52285e3cc30fd4b2	g18	off:dropped-correctness:denyfail-1202	1
 gfx	6131971dd956c85b/e602ff76cc22b05e	g16	ship	0
-gfx	6131971dd956c85b/e602ff76cc22b05e	g17	ship	0
+gfx	6131971dd956c85b/e602ff76cc22b05e	g17	off:dropped-correctness:g17twin-1204	0
 gfx	6131971dd956c85b/e602ff76cc22b05e	g18	off:untested-g18	0
 gfx	6450e8d7401febb2/4e9265ece836cb4f	g16	off:untested-g16	0
 gfx	6450e8d7401febb2/4e9265ece836cb4f	g17	off:untested-g17	0

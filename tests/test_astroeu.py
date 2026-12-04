@@ -29,6 +29,13 @@ def ctlvs_apply(lines):
             f[15], f[7] = n[0], n[1]
         out.append("\t".join(f))
     return out
+
+
+def g17twin_apply(lines):
+    """v1.4.8 g17twin: the g17 rows of tests/data/g17twin019.tsv (one-sided LOD-stats groups on M5) leave the 01.019 list."""
+    rec = [l.split("\t") for l in open(os.path.join(HERE, "data", "g17twin019.tsv")).read().splitlines() if l and not l.startswith("#")]
+    drop = {tuple(c[1:4]) for c in rec if c[0] == "drop"}
+    return [l for l in lines if not (l.startswith("gfx\t") and tuple(l.split("\t")[i] for i in (5, 6, 16)) in drop)]
 # level-file sha256 prefixes of 01.019 (box 3, hashes only): two Sky Garden files unchanged since 01.007, and the two files that
 # changed (the Apes level, the third Sky Garden file) whose rows were re-derived on 01.019
 EU_SRC_OK = ("3819560bb4b3b6a5", "b2d5f51399aa8c0c", "b9e4fc7ba22ff4de", "f844e2822fb48760")
@@ -164,7 +171,7 @@ class AstroEUProfile(unittest.TestCase):
         for f in ("metal-gfx-pairs.tsv", "metal-shaders.tsv"):
             jp, eu = lines(JP, f, data), lines(EU, f, data)
             if f == "metal-gfx-pairs.tsv":   # v1.4.7 grass019 (USER 2026-12-03): the 01.019 list = the 01.007 rows with the recorded VS regeneration
-                jp = ctlvs_apply(jp)
+                jp = g17twin_apply(ctlvs_apply(jp))   # + v1.4.8 g17twin drops
             self.assertLessEqual(set(jp), set(eu), f)
             for l in sorted(set(eu) - set(jp)):
                 c = l.split("\t")

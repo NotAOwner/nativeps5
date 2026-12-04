@@ -1,0 +1,34 @@
+# g17twin (v1.4.8, 2026-12-04, box 3 M5 Pro macOS 27): LOD-stats groups of the PPSA21567 pair list and the fragment variants the shipped
+# pipeline list (v1.4.7 pipelines.kyplst joined with the M5 01.019 program cache) holds for them on M5: 0 = instrumented (mipstats rows),
+# 1 = plain (twin rows). Groups the M5 cache has no program for are not listed. HASHES AND COUNTS ONLY.
+# group vs_digest vs_spec ps_digest ps_spec variants
+# drop kk_vs kk_fs class reason
+group	08e7086148c9cd253b8c1b9e0cce53ab	31b4b006ae06cbc2:0	29fd184f51ac9cf899a794a15bacf542	e8ddf334435e3ce5:0	0,1
+group	12aa2478ed5c9df49e8ba34ee0a87eea	31b4b006ae06cbc2:0	2a5a13674665db7b1469c24f5b273da9	ed0f0b99d0de2260:0	0,1
+group	17e36bcdf8008fe54f492c993a0e57ae	93c3d2a3538796e5:18	da39815148dad2683e1332ec139883c5	27c1d0c2ca06b0c7:0	0,1
+group	23f51e31adc62f4df12042a0447b6475	eb710b1faa2016ad:27	9d965f82a15b00bc6bb93702d02b9689	06c3a74dd7d31463:0	0,1
+group	3178e61df2f11b1cf4ed40e5e66280c9	eb710b1faa2016ad:27	9d965f82a15b00bc6bb93702d02b9689	06c3a74dd7d31463:0	0,1
+group	51ca44165562c56e1f6e3829c85b9f1e	eb710b1faa2016ad:18	da39815148dad2683e1332ec139883c5	27c1d0c2ca06b0c7:0	0,1
+group	6ad8d53278adce47418182f578282249	eb710b1faa2016ad:18	da39815148dad2683e1332ec139883c5	27c1d0c2ca06b0c7:0	0,1
+group	6f940fdc2bd1d4cf7840c509678bb120	31b4b006ae06cbc2:0	2a5a13674665db7b1469c24f5b273da9	ed0f0b99d0de2260:0	0,1
+group	a36ccee8ab888d34677edf37e38526b5	b715aa77c0fb4c10:18	85eda49ed74b97f82a0c1af2c650176c	27c1d0c2ca06b0c7:0	1
+group	aa436ab9d5753c55ca72bfbf8a332a8c	9d8edba48fee8300:0	2a5a13674665db7b1469c24f5b273da9	ed0f0b99d0de2260:0	0,1
+group	ac68708bd4552355264dc6a5c3c64136	efa88e2cbfe7fcb4:13	70a4fa9965926a55f47382672baf7827	d9121a9838bda4bb:0	1
+group	ac68708bd4552355264dc6a5c3c64136	efa88e2cbfe7fcb4:13	a3dd7032a2ab10f4ef2b51176b910ff2	d9121a9838bda4bb:0	1
+group	ac8986ef1dc0867519e773eae3c753a2	72f87c72d552f5db:0	2a9dcb7e561a38aceae59a28dc48207a	39c417e6ae79749d:0	0,1
+group	b8305292c1b9414b9e97621923d1c124	31b4b006ae06cbc2:0	29fd184f51ac9cf899a794a15bacf542	e8ddf334435e3ce5:0	0,1
+group	b86b53b157d8b8862a3a2bf7a18bc2ce	9d8edba48fee8300:0	2a5a13674665db7b1469c24f5b273da9	ed0f0b99d0de2260:0	0,1
+group	c0f0f981067107f36defa1b27aecd742	b715aa77c0fb4c10:13	932225dc9ae2d5b96d566f221cbc6ccd	d9121a9838bda4bb:0	0,1
+group	c48dffdf00a351ea306238a2cc74d81a	9d8edba48fee8300:0	2a5a13674665db7b1469c24f5b273da9	ed0f0b99d0de2260:0	0,1
+group	cf5d7dd6504fbeff9915e10eea79ac97	af5570f5a1810b7a:0	325b560aa57185d22c46dbd076d16d2f	98ea89df6c350720:0	0,1
+group	cf5d7dd6504fbeff9915e10eea79ac97	af5570f5a1810b7a:18	0aaf5a415bf38f9a75f0b8c3234729a7	27c1d0c2ca06b0c7:0	1
+group	cf5d7dd6504fbeff9915e10eea79ac97	af5570f5a1810b7a:18	dda47cd88c5575b5f15771bb24d0b125	27c1d0c2ca06b0c7:0	1
+group	cf5d7dd6504fbeff9915e10eea79ac97	af5570f5a1810b7a:21	0ba371164219e416ae8b30df37ef7c2b	06c3a74dd7d31463:0	0
+group	f125d16107af69cb81cc5325b8d92543	31b4b006ae06cbc2:0	2a5a13674665db7b1469c24f5b273da9	ed0f0b99d0de2260:0	1
+drop	026e853f3b5509ee	e602ff76cc22b05e	g17	one-sided twin on M5 (both variants run, only the instrumented one had a row)
+drop	0d89a0d7dd424900	43fb7bde0c624681	g17	one-sided twin on M5 (both variants run, only the instrumented one had a row)
+drop	0d89a0d7dd424900	e602ff76cc22b05e	g17	one-sided twin on M5 (both variants run, only the instrumented one had a row)
+drop	382509227e3223e9	e602ff76cc22b05e	g17	one-sided twin on M5 (both variants run, only the instrumented one had a row)
+drop	3f2832fab9d5abac	95750ccadb30989a	g17	one-sided twin on M5 (both variants run, only the instrumented one had a row)
+drop	52118121e0953070	e602ff76cc22b05e	g17	one-sided twin on M5 (both variants run, only the instrumented one had a row)
+drop	6131971dd956c85b	e602ff76cc22b05e	g17	one-sided twin on M5 (both variants run, only the instrumented one had a row)

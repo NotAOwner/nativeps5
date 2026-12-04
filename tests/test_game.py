@@ -1008,11 +1008,14 @@ class AstroVsExactGateTests(unittest.TestCase):
         self.assertEqual(sum(1 for v in pairs.values() if v[0] == "drop"), 45)
         rows = [l.split("\t") for l in open(os.path.join(game.REPO, "games", "PPSA21567", "metal-gfx-pairs.tsv")).read().splitlines()
                 if l.startswith("gfx\t")]
-        self.assertEqual(len(rows), 465)
+        self.assertEqual(len(rows), 458)        # 465 in v1.4.7, - 7 g17 rows (g17twin, v1.4.8)
         self.assertEqual(vs_exact_problems(rows, pairs), [])
         self.assertEqual(twin_open(rows, pairs), [])
         have = {(r[5], r[6], r[16], r[15], r[7], r[8]) for r in rows}
+        out = set(g17twin_record()[1])  # v1.4.8 g17twin: rows taken out later
         for c in regen:              # every regenerated row ships with its new vertex text and its unchanged fragment text
+            if tuple(c[:3]) in out:
+                continue
             self.assertEqual(c[4], "+".join([t for t in c[3].split("+") if t != "base"] + ["vsmodes"]), c[:3])
             self.assertIn((c[0], c[1], c[2], c[4], c[6], c[7]), have, c[:3])
             self.assertNotEqual(c[5], c[6], c[:3])
@@ -1024,6 +1027,64 @@ class AstroVsExactGateTests(unittest.TestCase):
         rows = [l.split("\t") for l in open(os.path.join(game.REPO, "games", "PPSA21564", "metal-gfx-pairs.tsv")).read().splitlines()
                 if l.startswith("gfx\t")]
         self.assertFalse([r for r in rows if r[7] in new])
+
+
+def g17twin_record():
+    """tests/data/g17twin019.tsv (v1.4.8): {LOD-stats group: set of fragment variants the M5 pipeline list holds}, [dropped (kk_vs, kk_fs, class)]"""
+    rec = [l.split("\t") for l in open(os.path.join(HERE, "data", "g17twin019.tsv")).read().splitlines() if l and not l.startswith("#")]
+    groups = {tuple(c[1:5]): {"mipstats" if v == "0" else "twin" for v in c[5].split(",")} for c in rec if c[0] == "group"}
+    return groups, [tuple(c[1:4]) for c in rec if c[0] == "drop"]
+
+
+def class_twin_open(rows, cls, groups):
+    """g17twin list gate: on GPU class cls (its own rows + the every-Mac rows), a LOD-stats group whose pipeline list holds BOTH fragment
+    variants on that class (groups: measured on that GPU) keeps both its instrumented (mipstats) and plain (twin) rows, or neither.
+    A group that runs only one variant there may have that one row. Vertex-only (depth) rows have no twin. Returns the open groups."""
+    g = {}
+    for r in rows:
+        if r[16] in (cls, "*") and r[3] != "-":
+            g.setdefault((r[1], r[2], r[3], r[4]), set()).add(r[9].replace("mesh-", ""))
+    return sorted(k for k, var in g.items() if groups.get(k) == {"mipstats", "twin"} and var != {"mipstats", "twin"})
+
+
+class AstroG17TwinGateTests(unittest.TestCase):
+    """v1.4.8 g17twin (box 3 M5, 2026-12-04): no one-sided LOD-stats group on g17 where M5 runs both fragment variants."""
+    row = AstroVsExactGateTests.row
+    V, F = AstroVsExactGateTests.V, AstroVsExactGateTests.F
+
+    def test_class_twin_on_synthetic_rows(self):
+        V, F = self.V, self.F
+        both = {(V, "3" * 16 + ":0", F, "4" * 16 + ":0"): {"mipstats", "twin"}}
+        one = {(V, "3" * 16 + ":0", F, "4" * 16 + ":0"): {"twin"}}
+        a, b = ("a1" * 8, "b1" * 8), ("a2" * 8, "b2" * 8)
+        m = self.row(*a, variant="mipstats", cls="g17")
+        t = self.row(*b, variant="twin", cls="g17")
+        self.assertEqual(class_twin_open([m, t], "g17", both), [])
+        self.assertEqual(len(class_twin_open([m], "g17", both)), 1)                           # instrumented alone, both run: open
+        self.assertEqual(len(class_twin_open([t], "g17", both)), 1)                           # plain alone, both run: open
+        self.assertEqual(class_twin_open([t], "g17", one), [])                                # only the plain variant runs: fine
+        self.assertEqual(class_twin_open([m], "g17", {}), [])                                 # no M5 evidence for the group: not gated
+        self.assertEqual(class_twin_open([m, self.row(*b, variant="mesh-twin", cls="*")], "g17", both), [])  # every-Mac twin closes it
+        self.assertEqual(class_twin_open([m, self.row(*b, variant="twin", cls="g16")], "g17", both)[0][0], V)  # another class does not
+        self.assertEqual(class_twin_open([self.row(*a, variant="mipstats", cls="g17", ps="-")], "g17",
+                                         {(V, "3" * 16 + ":0", "-", "4" * 16 + ":0"): {"mipstats", "twin"}}), [])     # vertex-only row
+
+    def test_eu_list_has_no_open_g17_twin(self):
+        groups, drops = g17twin_record()
+        self.assertEqual(len(groups), 22)
+        self.assertEqual(sum(1 for v in groups.values() if v == {"mipstats", "twin"}), 15)
+        self.assertEqual(len(drops), 7)
+        rows = [l.split("\t") for l in open(os.path.join(game.REPO, "games", "PPSA21567", "metal-gfx-pairs.tsv")).read().splitlines()
+                if l.startswith("gfx\t")]
+        self.assertEqual(class_twin_open(rows, "g17", groups), [])
+        have = {(r[5], r[6], r[16]) for r in rows}
+        for d in drops:
+            self.assertNotIn(d, have)
+        exp = [l.split("\t") for l in open(os.path.join(game.REPO, "games", "PPSA21567", "metal-expected.tsv")).read().splitlines()
+               if l.startswith("gfx\t")]
+        off = {(e[1], e[2]): e[3] for e in exp}
+        for kv, kf, cls in drops:
+            self.assertEqual(off[(kv + "/" + kf, cls)], "off:dropped-correctness:g17twin-1204")
 
 
 def denyfail_rows():
