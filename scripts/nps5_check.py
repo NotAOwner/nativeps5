@@ -80,7 +80,8 @@ PROFILE_FILES = {"README.md", "game.tsv", "patches.py", "bench.tsv", "validated.
                  "pipelines.kyplst", "pipelines.kyplst.verified", "pipelines.contrib.tsv", "scenes.tsv", "smoke.tsv",
                  "metal-shaders.tsv", "metal-shaders.tsv.verified", "metal-gfx-pairs.tsv", "metal-gfx-pairs.tsv.verified", "fast-math-deny.txt",
                  "metal-guests.tsv", "metal-digests.tsv", "override-guard.baseline", "promotions.tsv",
-                 "keyguard-account.tsv", "keyguard.record", "metal-expected.tsv", "pipelines.kyplst.ship", "harvestall-account.tsv"}
+                 "keyguard-account.tsv", "keyguard.record", "metal-expected.tsv", "pipelines.kyplst.ship", "harvestall-account.tsv",
+                 "shader-manifest.tsv", "shader-policy.tsv"}
 # keyguard (scripts/nps5lib/keyguard.py): games/<id>/keyguard.record is the release gate's PASS "every shipped Metal row is reachable by the key
 # this stack produces", bound to the Kyty commit of components.lock, kosmickrisp/EXPECTED_TREE and the sha256 of the lists. A tree whose
 # record names another Kyty, KosmicKrisp tree or list is refused (the 2026-11-27 lesson: a code-generation change silently de-keyed 116 rows);
@@ -138,6 +139,33 @@ def keyguard_module():
     spec = importlib.util.spec_from_file_location("nps5_keyguard", os.path.join(os.path.dirname(os.path.abspath(__file__)), "nps5lib", "keyguard.py"))
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
+
+
+def shaderseal_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("nps5_shaderseal", os.path.join(os.path.dirname(os.path.abspath(__file__)), "nps5lib", "shaderseal.py"))
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+
+# games/<id>/shader-manifest.tsv (scripts/nps5lib/shaderseal.py, shader pipeline 2026-12-04): the generated custom-shader files of a title
+# carry a manifest (sha256 + rows of each file, policy sha256, seal). When a title has one, a change of the manifest, the policy or ANY
+# generated file is checked against it, so a hand edit of an emitted list fails. A title without a manifest is unaffected.
+SEAL_FILES = ("shader-manifest.tsv", "shader-policy.tsv", "metal-shaders.tsv", "metal-gfx-pairs.tsv", "metal-shaders.tsv.verified",
+              "metal-gfx-pairs.tsv.verified", "metal-guests.tsv", "metal-digests.tsv", "metal-expected.tsv", "keyguard-account.tsv",
+              "fast-math-deny.txt")
+
+
+def check_shader_seal(game, sibling):
+    """-> failures for games/<game> when it has a shader-manifest.tsv (else []). sibling(path) -> blob bytes (b'' = absent)."""
+    g = "games/%s/" % game
+    man = sibling(g + "shader-manifest.tsv")
+    if not man:
+        if sibling(g + "shader-policy.tsv"):
+            return ["shader-policy.tsv without shader-manifest.tsv: the policy is read only by an emitted (sealed) shader set"]
+        return []
+    S = shaderseal_module()
+    return [g + "shader-manifest.tsv: " + w for w in S.check(man.decode(errors="replace"), lambda n: sibling(g + n) or None)]
 
 
 def check_keyguard_record(game, sibling):
@@ -660,6 +688,8 @@ class Check:
                 for game in sorted(ids):
                     bad, warn = check_keyguard_record(game, sibling)
                     self.fail += [label + b for b in bad]; self.warn += [label + w for w in warn]
+                for game in sorted({m.group(1) for m in map(PROFILE_RE.match, changed) if m and m.group(2) in SEAL_FILES}):
+                    self.fail += [label + b for b in check_shader_seal(game, sibling)]
         finally:
             blobs.close()
         return self
@@ -717,6 +747,18 @@ class Check:
             return
         if profile and profile.group(2) == "pipelines.kyplst.ship":
             for why in check_ship_record(data):
+                F(f": {why}")
+            return
+        if profile and profile.group(2) in ("shader-manifest.tsv", "shader-policy.tsv"):
+            S = shaderseal_module()
+            if profile.group(2) == "shader-policy.tsv":
+                bad = S.check_policy(data)
+            else:
+                try:
+                    S.parse(data.decode(errors="replace")); bad = []
+                except S.SealError as e:
+                    bad = [str(e)]
+            for why in bad:
                 F(f": {why}")
             return
         if profile and profile.group(2) == "metal-guests.tsv":

@@ -152,6 +152,37 @@ class TestText(Base):
         self.assertIn("a.sh:2: personal absolute path", r.fails("staged"))
 
 
+class TestShaderSeal(Base):
+    """games/<id>/shader-manifest.tsv (shaderseal): a hand edit of a generated shader file fails; a consistent emitted set passes."""
+    def emitted(self, deny=b"# synthetic deny list\n0123456789abcdef\n", policy=b"format\tnps5-shader-policy\t1\nship\toff\n"):
+        sspec = importlib.util.spec_from_file_location("ss", os.path.join(REPO, "scripts", "nps5lib", "shaderseal.py"))
+        S = importlib.util.module_from_spec(sspec); sspec.loader.exec_module(S)
+        man = S.build("PPSA00000", "01.000.000", "r1", "shpipe-1.0", [("kyty", "fp-00000000")], [("guests", 1)], [("val", 1)], policy,
+                      {"fast-math-deny.txt": deny}, [("cs", "g16", {"ship": 1})])
+        return {"games/PPSA00000/fast-math-deny.txt": deny, "games/PPSA00000/shader-policy.tsv": policy,
+                "games/PPSA00000/shader-manifest.tsv": man.encode()}
+
+    def test_consistent_set_passes(self):
+        self.clean(self.emitted())
+
+    def test_hand_edit_of_generated_file_fails(self):
+        r = self.repo(self.emitted())
+        r.write({"games/PPSA00000/fast-math-deny.txt": b"# synthetic deny list\n0123456789abcdef\nfedcba9876543210\n"})
+        self.assertIn("fast-math-deny.txt does not match its manifest", r.fails("tree"))
+        self.assertIn("fast-math-deny.txt does not match its manifest", r.fails("staged"))
+
+    def test_edited_manifest_and_policy_fail(self):
+        f = self.emitted()
+        f["games/PPSA00000/shader-manifest.tsv"] = f["games/PPSA00000/shader-manifest.tsv"].replace(b"ship=1", b"ship=2")
+        self.caught(f, "seal does not match")
+        f = self.emitted()
+        f["games/PPSA00000/shader-policy.tsv"] = b"format\tnps5-shader-policy\t1\nship\ton\n"
+        self.caught(f, "does not match the manifest policy")
+
+    def test_policy_without_manifest_fails(self):
+        self.caught({"games/PPSA00000/shader-policy.tsv": b"format\tnps5-shader-policy\t1\n"}, "shader-policy.tsv without shader-manifest.tsv")
+
+
 class TestAllow(Base):
     def test_fixture_allowed(self):
         self.clean({"tests/fixtures/a.spv": b"\x03\x02\x23\x07" + b"\0" * 16}, allow="# built from a.comp\ntests/fixtures/*.spv\n")

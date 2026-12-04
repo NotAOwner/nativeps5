@@ -84,6 +84,13 @@ The folder holds:
   is not in the manifest (a new row: run `python3 scripts/nps5lib/metalexpected.py update <id>`; a row that leaves a class needs
   `--off KIND:KEY:CLASS=off:<reason>`), or a row of the previous release vanishes without a reason. The release rehearsal's family gate compares
   a warm run's override hits per family with this manifest's `ship` rows for the machine's class.
+- **`shader-manifest.tsv`** (optional, metal; v1.4.8 shader pipeline): written by the local shader pipeline when it EMITS a title's custom
+  shader files (the two lists, their `.verified` records, `metal-guests.tsv`, `metal-digests.tsv`, `metal-expected.tsv`, `keyguard-account.tsv`,
+  `fast-math-deny.txt`): the sha256 and row count of each, the sha256 of `shader-policy.tsv`, run / toolchain / corpus / result counts, and a seal.
+  Hashes, counts and short words only (`scripts/nps5lib/shaderseal.py`). `scripts/check.sh` checks it whenever one of those files changes: a
+  generated file edited by hand, a list that is not in the manifest, or an edited manifest fails. Do not edit the files it names; re-emit.
+- **`shader-policy.tsv`** (optional, with a manifest): the one hand-edited shader file: `min_tier`, `near_exact`, `block`, `star_rule`,
+  `floor_lower`, `pending_max`, `classes`, `ship on|off` (format `nps5-shader-policy 1`). Reviewed like code.
 - **`fast-math-deny.txt`** (optional, v1.1.2): 64-bit guest shader hashes, one per line, plus comments; nothing else
   (`scripts/check.sh`). `nps5 run` passes it as `KYTY_FAST_MATH_DENY` on the Kyty back end: these shaders keep exact math
   at every `KYTY_GPU_ACCURACY`, which keeps KosmicKrisp's keys (and the verified texts) of the shaders the Metal lists replace.
