@@ -699,7 +699,9 @@ def compose(tid, opts, environ=None, g=None):
                 raise Refuse("scene %s: the name after %s: is one level folder or id (letters, digits, _ . -), not %r" % (scene, pre, rest), 2)
             raise Refuse("scene %s is not defined in %s/scenes.tsv" % (scene, p.id), 2)
         row = g.scene_dict(row)
-        row["args"] = row["args"].replace("{dir}", p.dir)      # {dir}: the game's profile folder (a scene's env: word may name a file kept in it)
+        # {dir}: the game's profile folder (a scene's env: word may name a file kept in it); quoted, so a folder with spaces or quotes stays
+        # one word when the args are split (shlex) into title arguments and env: words
+        row["args"] = row["args"].replace("{dir}", shlex.quote(p.dir))
     tag = opts.get("tag") or environ.get("NPS5_RUN_TAG") or time.strftime("%Y%m%d-%H%M%S")
     for what, v in (("--tag", tag), ("--save", opts.get("save") or arm["pieces"].get("save")), ("scene save", (row or {}).get("save") or None)):
         if v is not None and v != "-" and not re.fullmatch(NAME_RE, v):

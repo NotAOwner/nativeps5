@@ -145,6 +145,21 @@ class T(unittest.TestCase):
         self.assertNotIn(save, ov)
         self.assertFalse([a for a in plan.args if "{" in a or save in a])
 
+    def test_playroom_level_scene_profile_folder_with_spaces_and_quotes(self):
+        # {dir} is quoted before the args are split: a games folder whose path has spaces or a quote still gives one overlay folder
+        # and exactly the title arguments of the scene (v1.4.8 review: an unquoted {dir} split into extra title arguments / a shlex error)
+        repo = os.path.join(HERE, "..")
+        for name in ("my games", "it's games"):
+            gdir = os.path.join(self.d, name, "games")
+            shutil.copytree(os.path.join(repo, "games"), gdir)
+            env = dict(self.env, NPS5_GAMES_DIR=gdir, NPS5_GAMES_FIRST="1", NPS5_RUN_REASON="unit test")
+            open(os.path.join(self.d, "titles", "PPSA01325.env"), "w").write("APP0=/dump\nBIN=/b/native\n")
+            plan = run.compose(*run.parse_args(["PPSA01325", "--scene", "level:jetpack_mini_12_main"]), env)
+            self.assertEqual(plan.args, ["-skipIntro", "-lvl", "jetpack_mini_12_main"], name)
+            ov = plan.env["NPS5_OVERLAY_DIR"]
+            self.assertEqual(os.path.normpath(ov), os.path.normpath(os.path.join(gdir, "PPSA01325", "levelargs")), name)
+            self.assertTrue(os.path.isfile(os.path.join(ov, "args.txt")), name)
+
     def test_scene_env_words(self):
         self.assertEqual(run.scene_env_words("-a env:K_1=v=w -b"), [("K_1", "v=w")])
         self.assertEqual(run.scene_env_words("-"), [])
