@@ -24,6 +24,9 @@ SAROS_V145_SHA256 = "99132a84c213879424a43e625fc4ed051238c3dd1894aa8db973e377172
 # cache) + the box 3 sessions (1012 pipelines), rebound with kyrebind (USER 2026-12-03, pipelines.kyplst.ship): the upstream records
 # carried another binding layout and never published (719 of 1012). 370 shaders, 423 permutations, 462 pipelines; verify --programs,
 # fresh prepare + hub run from the USER's save. Update only together with a PPSA01325 prepare + run.
+# v1.4.8 (prlist + prlvl 2026-12-04): + 27 pipelines from a play session past the hub, + 5 shaders / 10 permutations / 22 pipelines from the
+# level harvest: 380 shaders (vertex 123, pixel 179, compute 78), 444 permutations, 511 pipelines (PLAYROOM_COUNTS, read from the bytes).
+PLAYROOM_COUNTS = dict(shaders=380, vertex=123, pixel=179, compute=78, permutations=444, pipelines=511)
 PLAYROOM_SHA256 = "bd65f801203a7696c26d5f7b018ea7bcdbd960d059564cd1732733b52edcc286"
 
 HAVE_ZSTD = True
@@ -57,11 +60,38 @@ class Shipped(unittest.TestCase):
         with open(os.path.join(ROOT, "games", "PPSA01325", "pipelines.kyplst"), "rb") as f:
             self.assertEqual(hashlib.sha256(f.read()).hexdigest(), PLAYROOM_SHA256)
 
+    def test_playroom_list_counts(self):
+        # the counts of the shipped list, read from its sections (shaders: per stage; permutations / pipelines: the section's count word),
+        # must be PLAYROOM_COUNTS and the counts= line of its .verified record (the no-game-code proof ran on these entries)
+        path = os.path.join(ROOT, "games", "PPSA01325", "pipelines.kyplst")
+        with open(path, "rb") as f:
+            got = list_counts(f.read())
+        self.assertEqual(got, PLAYROOM_COUNTS)
+        with open(path + ".verified") as r:
+            line = [l for l in r.read().splitlines() if l.startswith("counts=")]
+        self.assertEqual(line, ["counts=shaders %(shaders)d (vertex %(vertex)d, pixel %(pixel)d, compute %(compute)d), permutations %(permutations)d, "
+                                "pipelines %(pipelines)d" % got])
+
     def test_repaired_lists_keep_their_proved_counts(self):
         for path in sorted(glob.glob(os.path.join(ROOT, "games", "*", "pipelines.kyplst"))):
             if os.path.isfile(path + ".verified"):
                 with open(path, "rb") as f, open(path + ".verified") as r:
                     self.assertEqual(proved_count_problems(f.read(), r.read()), [], path)
+
+
+SECTION_PERMUTATIONS, SECTION_PIPELINES = 4, 5
+VERTEX_STAGES, PIXEL_STAGE = (1, 5), 2       # Kyty ShaderType: Vertex and Mesh (the verify tool counts mesh under vertex), Pixel; compute = K.COMPUTE_STAGE
+
+
+def list_counts(data):
+    """-> dict(shaders, vertex, pixel, compute, permutations, pipelines) of a kyplst: shader stages from the shaders section, the other two
+    from the leading count word of their sections."""
+    import struct
+    _v, secs = K.read_sections(data)
+    by = {s["id"]: s["raw"] for s in secs}
+    st = [e[1] for e in K.compute_infos(by[K.SECTION_SHADERS])]
+    return dict(shaders=len(st), vertex=sum(1 for x in st if x in VERTEX_STAGES), pixel=st.count(PIXEL_STAGE), compute=st.count(K.COMPUTE_STAGE),
+                permutations=struct.unpack_from("<I", by[SECTION_PERMUTATIONS])[0], pipelines=struct.unpack_from("<I", by[SECTION_PIPELINES])[0])
 
 
 def proved_count_problems(data, record):
