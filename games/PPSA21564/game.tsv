@@ -114,6 +114,11 @@ env	KYTY_VRAM_BUDGET_MB=4096	gpu=kyty,ram<=16	untested: 16 GB Mac, a quarter of 
 env	KYTY_TEX_MIP_SKIP=2	gpu=kyty	v1.1.2: every Mac; large sampled textures start two levels down (needs the resident trim above); Sky Garden peak about -0.8..-1.3 GB
 env	KYTY_BDA_PAGETABLE_MB=64	gpu=kyty	v1.1.2: GPU address table 512 -> 64 MB (covers the guest addresses ASTRO BOT uses)
 env	NPS5_KYTY_TRACE=0	gpu=kyty	no trace
+# v1.4.8: the recomp profile's physics words reach only a double-clicked .app (its launch.env); `nps5 run` starts nps5-title directly and
+# carried neither, so the world clamp and the object dt clamps were off on the nps5 run path (the 01.019 fix of v1.4.7, for 01.007).
+# Same words and values as profiles/PPSA21564.json of recomp v1.4.7 (unchanged in v1.4.8).
+env	NPS5_PHYS_SUBSTEP_WORLD_CLAMP=1	-	Havok world step clamp, as the recomp profile (01.007 table): one world step per frame, dt <= 1/25 s
+env	NPS5_PHYS_DTCLAMP_OBJ=all	-	object dt clamps: every named slot of the 01.007 table, as the recomp profile (01.007 has no auto slots selected)
 env	KYTY_READ_FAULT_PUBLISHED_FRAME_BURST=48	gpu=kyty	hoover_beach read-fault stalls (~340 ms) 3-33/min -> 0-1.3/min (11 runs, 2026-11-17)
 env	KYTY_OCCLUSION_QUERY_DRAW_SKIP=1	gpu=kyty	skip query-only draws while occlusion results are synthetic
 env	NPS5_VFS_DIRCACHE=1	-	per-directory listing cache for case-insensitive file lookups

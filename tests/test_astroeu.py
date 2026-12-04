@@ -2,7 +2,7 @@
 """ASTRO BOT EU (PPSA21567, 01.019 from the USER's package) profile, started from PPSA21564 (01.007) on 2026-12-01.
 Checks the real profile files: title-generic rows carried over unchanged, nothing tied to the 01.007 binary or to level
 files that changed in 01.019 is active. Profiles only (no game data is read)."""
-import importlib.util, os, sys, unittest
+import importlib.util, json, os, sys, unittest
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("game", os.path.join(HERE, "..", "games", "game.py"))
@@ -115,13 +115,15 @@ class AstroEUProfile(unittest.TestCase):
         self.assertEqual(e["ASTROHYBRID_CACHE_TITLE_ID"], EU)
 
     # rows measured on 01.019 only (box 3); 01.007 keeps its own set
-    EU_ONLY_ENV = {("MallocLargeCache=0", "gpu=kyty,ram<=16"), ("NPS5_PHYS_SUBSTEP_WORLD_CLAMP=1", "-"),
+    EU_ONLY_ENV = {("MallocLargeCache=0", "gpu=kyty,ram<=16"),
                    ("NPS5_PHYS_DTCLAMP_OBJ=all,a4502f90,a4502150,a454d6f0,a454cb30,a451d4c0,a109bb60", "-")}
+    # each build's own object dt clamp selection (v1.4.8: 01.007 gets its recomp profile words on the nps5 run path too)
+    JP_ONLY_ENV = {("NPS5_PHYS_DTCLAMP_OBJ=all", "-")}
 
     def test_generic_env_rows_carried_over(self):
         def rows(tid):
             return {(r[0], r[1] if len(r) > 1 else "-") for r in prof(tid).get("env") if JP not in r[0] and EU not in r[0]}
-        self.assertEqual(rows(JP), rows(EU) - self.EU_ONLY_ENV)
+        self.assertEqual(rows(JP) - self.JP_ONLY_ENV, rows(EU) - self.EU_ONLY_ENV)
 
     def test_malloc_large_cache_off_on_kyty_only(self):
         # memtrim019: freed large blocks are returned at once (libmalloc reads the word at process start, so it must be in the
@@ -153,9 +155,31 @@ class AstroEUProfile(unittest.TestCase):
         self.assertEqual(e["NPS5_PHYS_SUBSTEP_WORLD_CLAMP"], "1")
         self.assertEqual(e["NPS5_PHYS_DTCLAMP_OBJ"], "all,a4502f90,a4502150,a454d6f0,a454cb30,a451d4c0,a109bb60")
         for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
-            if tid != EU and os.path.isfile(os.path.join(game.REPO, "games", tid, "game.tsv")):
+            if tid not in (EU, JP) and os.path.isfile(os.path.join(game.REPO, "games", tid, "game.tsv")):
                 own = {"PPSA01325": ["NPS5_PHYS_DTCLAMP_OBJ", "NPS5_PHYS_LIVE_OBJONLY"]}.get(tid, [])
                 self.assertEqual([k for k in env(tid) if k.startswith("NPS5_PHYS_")], own, tid)
+
+    def test_physics_words_on_the_nps5_run_path_01007(self):
+        # v1.4.8: 01.007 gets the same fix as 01.019 in v1.4.7: the words of recomp profiles/PPSA21564.json (v1.4.7) on the nps5 run path,
+        # on both back ends (the physics runtime is the recompiler's, not the GPU back end's); no 01.019 auto slot leaks into 01.007
+        for gpu in ("kyty", "anyps5"):
+            e = env(JP, gpu)
+            self.assertEqual(e["NPS5_PHYS_SUBSTEP_WORLD_CLAMP"], "1", gpu)
+            self.assertEqual(e["NPS5_PHYS_DTCLAMP_OBJ"], "all", gpu)
+            self.assertEqual(sorted(k for k in e if k.startswith("NPS5_PHYS_")), ["NPS5_PHYS_DTCLAMP_OBJ", "NPS5_PHYS_SUBSTEP_WORLD_CLAMP"], gpu)
+        reg = [l.split("\t") for l in open(os.path.join(game.REPO, "games", JP, "promotions.tsv")) if l.startswith(JP + "\tNPS5_PHYS_")]
+        self.assertEqual(sorted((r[1], r[2]) for r in reg), [("NPS5_PHYS_DTCLAMP_OBJ=all", "KEEP"), ("NPS5_PHYS_SUBSTEP_WORLD_CLAMP=1", "KEEP")])
+
+    def test_physics_words_match_the_recomp_profile(self):
+        # the nps5 run words must equal the recomp profile the .app reads (NPS5_RECOMP_DIR = a nativeps5-recomp checkout; else skipped)
+        rd = os.environ.get("NPS5_RECOMP_DIR", "")
+        for tid in (JP, EU):
+            f = os.path.join(rd, "profiles", tid + ".json")
+            if not os.path.isfile(f):
+                self.skipTest("no recomp checkout")
+            want = {k: v for k, v in json.load(open(f)).get("env", {}).items() if k.startswith("NPS5_PHYS_")}
+            got = {k: v for k, v in env(tid).items() if k.startswith("NPS5_PHYS_")}
+            self.assertEqual(got, want, tid)
 
     def test_no_rows_of_changed_level_files(self):
         p = prof(EU)
