@@ -25,6 +25,7 @@ nativeps5-kyty #3), reviewed and folded into v1.4.7.
   does not check it: a name it does not know leaves you in the hub.
 - **Cheats (v1.4.8, opt-in, off by default):** `--env KYTY_SCENE_KEYS=1 --env NPS5_CHEAT_KEYS=1`, then 0 = infinite jumps (always the
   double jump, so holding Cross climbs) and - = invincible, or start with `NPS5_PLAYROOM_CHEAT_JUMP=1` / `NPS5_PLAYROOM_GODMODE=1`
+  (if a fight or the game does not move on, switch invincible off with - and try again; see docs/keyboard.md)
   ([keyboard.md](../../docs/keyboard.md#opt-in-number-keys-all-off-by-default)). Single player; falls may still send you back.
 - **Physics (v1.4.8):** the profile clamps three per-frame object updates (a plant, the grass mover, the fan lift) to 1/60 s.
   `--env NPS5_PHYS_LIVE_KEY=1` makes key 9 switch these clamps on and off in game (Shift+9 shows the state), for comparing.

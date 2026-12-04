@@ -50,6 +50,9 @@ panel and the short message after each press; `--scenery-keys on` sets it too on
 cheat patches (ASTRO BOT 01.007 and EU 01.019, Astro's Playroom), single player only.
 Invincible refuses hits; falls and other kill volumes still send you back to the checkpoint.
 
+Invincible can also stop some enemies and bosses from taking damage, so a fight never ends (for example a boss that will not die).
+If the game does not move on, press - to switch invincible off and try again.
+
 **Key 9 when both are on:** the physics key wins. With `NPS5_PHYS_LIVE_KEY=1` the key 9 is the physics
 key, and the help panel shows the scenery "9" line as taken by the physics key. Keys 4 to 8 keep
 their scenery meaning, and 0 and minus stay the cheat keys.
