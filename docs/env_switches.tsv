@@ -2277,7 +2277,7 @@ NPS5_PERF_PRINT	ps5recomp		pkg/runtime/core/nps5_perf.c
 NPS5_PHYS_DTCLAMP_HZ	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_DTCLAMP_OBJ	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_DTSUB_MAX	ps5recomp	physsub: most calls of one substepped object update per frame (2..8, default 4)	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
-NPS5_PHYS_DTSUB_OBJ	ps5recomp	physsub (default off): `all` or names of NPS5_PHYS_DTCLAMP_OBJ slots that run n x dt/n (each <= 1/hz, real time) instead of one clamped call; experiment plumbing, no title profile sets it	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
+NPS5_PHYS_DTSUB_OBJ	ps5recomp	physsub (default off): `all` or names of NPS5_PHYS_DTCLAMP_OBJ slots that run n x dt/n (each <= 1/hz; real time up to NPS5_PHYS_DTSUB_MAX/hz of frame time, a longer frame runs MAX x 1/hz) instead of one clamped call; experiment plumbing, no title profile sets it	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_LIVE_FILE	ps5recomp	live physics key: the state file Kyty writes and the runtime reads (default ${TMPDIR:-/tmp}/nps5_physlive_<pid>)	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_LIVE_KEY	ps5recomp	`1` = the live physics key (playtest, default off): key 9 cycles the physics dt mode (clamp, split, clamp-noobj, off; object-only titles: object clamps on / off), Shift+9 shows it; it wins over the scenery key 9 (shadowed in the 4 help panel). Read by Kyty and the runtime	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_LIVE_OBJONLY	kyty	`1` = the live physics key toggles only the object dt clamps (a title without a world step shim; profile word of PPSA01325)	src/graphics/host_gpu/renderer/sceneSkip.cpp
