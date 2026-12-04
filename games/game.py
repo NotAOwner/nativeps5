@@ -270,13 +270,20 @@ SCENE_HEAD = ["name", "args", "pad", "until", "secs", "save", "description"]
 UNTIL_RE = re.compile(r"(first-present|pic|marker:[A-Za-z0-9_]+|scene:[^\s+,]+|log:.+?|open:.+?|time:\d+|frames:\d+)(\+\d+)?((?:,(?:black|stall):\d+)*)")
 
 
+# the <x> of a template scene (`level:<x>`, `activity:<x>`): one level folder / activity id, never a second argument, a path or a placeholder
+TEMPLATE_NAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}")
+
+
 def scene_lookup(scenes, name):
-    """scenes: list of columns. Returns the resolved row (list of 7) or None. `level:<x>` fills template `level:*`."""
+    """scenes: list of columns. Returns the resolved row (list of 7) or None. `level:<x>` fills template `level:*`; an <x> that is not one
+    TEMPLATE_NAME_RE word (spaces, a path, `{dir}`, a second option) resolves to nothing, so it can never add title arguments."""
     for r in scenes:
         if r[0] == name and "*" not in r[0]:
             return list(r)
     if ":" in name and not name.endswith("*"):
         pre, _, rest = name.partition(":")
+        if not TEMPLATE_NAME_RE.fullmatch(rest) or ".." in rest:
+            return None
         for r in scenes:
             if r[0] == pre + ":*":
                 return [x.replace("{name}", rest) for x in r]

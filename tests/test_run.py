@@ -93,6 +93,7 @@ class T(unittest.TestCase):
     def test_playroom_activity_scene_sets_the_game_intent(self):
         repo = os.path.join(HERE, "..")
         env = dict(self.env, NPS5_GAMES_DIR=os.path.join(repo, "games"), NPS5_RUN_REASON="unit test")
+        save = os.path.join(self.d, "save")
         open(os.path.join(self.d, "titles", "PPSA01325.env"), "w").write("APP0=/dump\nBIN=/b/native\n")
         tid, opts = run.parse_args(["PPSA01325", "--scene", "activity:world_a_01"])
         plan = run.compose(tid, opts, env)
@@ -103,6 +104,7 @@ class T(unittest.TestCase):
         # prlvl 2026-12-04: -lvl works on the debug launch path when args.txt has -room pri and no -sequence
         repo = os.path.join(HERE, "..")
         env = dict(self.env, NPS5_GAMES_DIR=os.path.join(repo, "games"), NPS5_RUN_REASON="unit test")
+        save = os.path.join(self.d, "save")
         open(os.path.join(self.d, "titles", "PPSA01325.env"), "w").write("APP0=/dump\nBIN=/b/native\n")
         plan = run.compose(*run.parse_args(["PPSA01325", "--scene", "level:jetpack_mini_12_main"]), env)
         self.assertEqual(plan.args, ["-skipIntro", "-lvl", "jetpack_mini_12_main"])
@@ -112,6 +114,36 @@ class T(unittest.TestCase):
         self.assertEqual(words, ["-package", "-mode", "product", "-debugInput", "false", "-room", "pri"])
         self.assertNotIn("-sequence", words)                            # a sequence replaces the debug launch and never reads -lvl
         self.assertEqual(plan.until, "time:120")                        # scene:<main level> never fires
+
+    def test_playroom_level_scene_refuses_a_name_that_is_not_one_word(self):
+        # v1.4.8: the game does not check level names, so nps5 run refuses every <name> that could add an argument, a path or a
+        # placeholder to the title's command line; a well-formed name the game does not know just stays in the hub (the game's choice)
+        repo = os.path.join(HERE, "..")
+        env = dict(self.env, NPS5_GAMES_DIR=os.path.join(repo, "games"), NPS5_RUN_REASON="unit test")
+        save = os.path.join(self.d, "save")
+        open(os.path.join(self.d, "titles", "PPSA01325.env"), "w").write("APP0=/dump\nBIN=/b/native\n")
+        for bad in ("level:", "level:a b", "level:x -sequence y", "level:../../etc", "level:a/b", "level:{dir}", "level:-mode",
+                    "level:x;y", "level:" + "a" * 81, "activity:a b", "nosuch:x"):
+            with self.assertRaises(run.Refuse, msg=bad) as cm:
+                run.compose(*run.parse_args(["PPSA01325", "--scene", bad]), env)
+            self.assertEqual(cm.exception.code, 2, bad)
+        with self.assertRaises(run.Refuse) as cm:
+            run.compose(*run.parse_args(["PPSA01325", "--scene", "level:a b"]), env)
+        self.assertIn("one level folder", str(cm.exception))
+        plan = run.compose(*run.parse_args(["PPSA01325", "--scene", "level:no_such_level_99"]), env)     # well-formed: passed as one word
+        self.assertEqual(plan.args, ["-skipIntro", "-lvl", "no_such_level_99"])
+
+    def test_playroom_level_scene_overlay_is_the_profile_folder_not_the_save(self):
+        # {dir} is the game's profile folder: the level overlay never points into the player's save or userdata folder
+        repo = os.path.join(HERE, "..")
+        env = dict(self.env, NPS5_GAMES_DIR=os.path.join(repo, "games"), NPS5_RUN_REASON="unit test")
+        save = os.path.join(self.d, "save")
+        open(os.path.join(self.d, "titles", "PPSA01325.env"), "w").write("APP0=/dump\nBIN=/b/native\nUSERDATA=%s\n" % save)
+        plan = run.compose(*run.parse_args(["PPSA01325", "--scene", "level:jetpack_mini_12_main"]), env)
+        ov = os.path.normpath(plan.env["NPS5_OVERLAY_DIR"])
+        self.assertEqual(ov, os.path.normpath(os.path.join(repo, "games", "PPSA01325", "levelargs")))
+        self.assertNotIn(save, ov)
+        self.assertFalse([a for a in plan.args if "{" in a or save in a])
 
     def test_scene_env_words(self):
         self.assertEqual(run.scene_env_words("-a env:K_1=v=w -b"), [("K_1", "v=w")])

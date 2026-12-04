@@ -662,6 +662,9 @@ def compose(tid, opts, environ=None, g=None):
     if scene:
         row = g.scene_lookup(p.scenes(), scene)
         if row is None:
+            pre, _, rest = scene.partition(":")
+            if rest and g.scene_lookup(p.scenes(), pre + ":x") is not None:
+                raise Refuse("scene %s: the name after %s: is one level folder or id (letters, digits, _ . -), not %r" % (scene, pre, rest), 2)
             raise Refuse("scene %s is not defined in %s/scenes.tsv" % (scene, p.id), 2)
         row = g.scene_dict(row)
         row["args"] = row["args"].replace("{dir}", p.dir)      # {dir}: the game's profile folder (a scene's env: word may name a file kept in it)
