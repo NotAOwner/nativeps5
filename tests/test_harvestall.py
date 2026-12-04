@@ -136,6 +136,22 @@ class T(unittest.TestCase):
             self.assertIn(32, words2, "guest %016x" % g)
             self.assertTrue(any(p_[0][1] == g and p_[0][4][2] == 32 for p_ in lst.perms), "permutation of guest %016x" % g)
 
+    def test_eu_list_has_the_1204_session_pipelines(self):
+        # v1.4.8: a 23-level play session (2026-12-04) recorded 6 pipelines the v1.4.7 list lacked (0 new shaders or permutations) and
+        # tagged a level the list never saw; the harvest (export --base the shipped list + merge) keeps them so a player builds them in
+        # the prepare, not in play. The v1.4.7 list had 3536 pipelines and no voxel_challenge_2 tag.
+        import shutil
+        import struct
+        p = os.path.join(HERE, "..", "games", "PPSA21567", "pipelines.kyplst")
+        if not os.path.isfile(p) or shutil.which("zstd") is None:
+            self.skipTest("no shipped list or no zstd")
+        with open(p, "rb") as f:
+            secs = H._sections(f.read())
+        self.assertGreaterEqual(struct.unpack_from("<I", secs[5], 0)[0], 3542)    # pipelines
+        self.assertGreaterEqual(struct.unpack_from("<I", secs[3], 0)[0], 1763)    # shaders: none dropped
+        self.assertGreaterEqual(struct.unpack_from("<I", secs[4], 0)[0], 2018)    # permutations: none dropped
+        self.assertIn(b"voxel_challenge_2", secs[2])                              # level tag of the session
+
     def test_bad_list(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "x")

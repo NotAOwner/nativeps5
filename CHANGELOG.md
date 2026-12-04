@@ -14,6 +14,7 @@ pinned commits are in [components.lock](components.lock).
 - **ASTRO BOT EU 01.019 on M6 Macs (class g18): the pair rows follow the M6 re-validation (list).** 454 rows after the g17 and g18 steps (tests/data/g18val019.tsv). Correctness only, no timing claim.
 - **Scenery keys:** mesh rows (`n=<index count>`) for the instant draw skip, a local copy of package-backed level sources, the loaded level's files are never repointed mid-level.
 - **ASTRO BOT EU 01.019 on M5 Macs: 7 graphics pairs back to KosmicKrisp (list).** On M5 (class g17) their pixel program runs in both its LOD-statistics and its plain form, but only the LOD-statistics form had our text, the one-sided case behind the v1.4.7 long-grass flicker; the rows leave the g17 list (tests/data/g17twin019.tsv), no shader text changes.
+- **ASTRO BOT EU 01.019: 6 more pipelines in the shipped list (harvest).** A 23-level play session recorded 6 pipelines the list lacked (no new shaders or permutations; one level the list had never tagged). `kyty_pipeline_list export` of the session journal (`--base` the shipped list) + `merge` adds them: 1763 shaders, 2018 permutations, 3542 pipelines, and more level tags. No-game-code proof and ship record re-run; a test checks the counts and the new level tag.
 
 ## v1.4.7
 
