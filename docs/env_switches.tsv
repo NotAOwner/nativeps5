@@ -2087,7 +2087,9 @@ NPS5_API_TOKEN	nativeps5		tests/test_bugreport.py
 NPS5_APP0_DIR	nativeps5	the title's dump folder (read-only), mounted as /app0	scripts/nps5lib/run.py
 NPS5_APP0_DIR	ps5recomp	the title's dump folder (read-only), mounted as /app0	pkg/cli/cli.go
 NPS5_ASM	ps5recomp		pkg/cli/asmpipe.go
+NPS5_ASTRO_CHEAT_JUMP	ps5recomp	cheat (opt-in, default off): `1` = infinite jumps on ASTRO BOT 01.007 / 01.019 (the air jump is never recorded as used; side effect: no hover). Also the in-game key 0 with NPS5_CHEAT_KEYS=1	profiles/patches/PPSA21564.json
 NPS5_ASTRO_FAST_LIGHTING	ps5recomp		pkg/cli/settingsdialog_test.go
+NPS5_ASTRO_GODMODE	ps5recomp	cheat (opt-in, default off): `1` = invincible on ASTRO BOT 01.007 / 01.019 (hits are refused; falls and kill volumes still respawn). Also the in-game key - with NPS5_CHEAT_KEYS=1	profiles/patches/PPSA21564.json
 NPS5_ASTRO_REALTIME	nativeps5		tests/compare_env.sh
 NPS5_ASTRO_REALTIME	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
 NPS5_ASTRO_UPSCALING	ps5recomp	ASTRO BOT upscaling setting: off (native 1080p) | metalfx900 | metalfx720 (default since v1.0.3)	pkg/cli/settingsdialog_test.go
@@ -2118,6 +2120,9 @@ NPS5_CACHE_COMPRESS_MIN_AGE	nativeps5		scripts/nps5lib/cachezip.py
 NPS5_CACHE_DIR	nativeps5		scripts/nps5lib/run.py
 NPS5_CACHE_STABLE_DIR	nativeps5	1 = the cache dir is named by title, GPU and hardware class only (no stack key; a missing dir is an APFS clone of the newest older sibling, STACK.txt records the stack), 0 = off; unset = the profile's row	scripts/nps5lib/cache.py
 NPS5_CALL_IC	ps5recomp		pkg/runtime/core/nps5_shadow.c
+NPS5_CHEAT_JUMP_REPEAT_MS	ps5recomp	cheat turbo: while the infinite-jump cheat is on, a held Cross is pulsed every N ms (default 220, 100..2000) so holding it keeps climbing	pkg/runtime/modules/libSceAnyPS5/nps5_cheatturbo_logic.h
+NPS5_CHEAT_KEYS	kyty	`1` = the cheat keys (opt-in, default off): 0 = infinite jumps on/off, - (minus) = invincible on/off, number row or numpad; needs KYTY_SCENE_KEYS=1 (`--env KYTY_SCENE_KEYS=1`, or `--scenery-keys on`; it hosts the help panel and the toast) and a title whose patches have the cheat points; listed in the 4 help panel	src/graphics/host_gpu/renderer/cheatKeys.cpp
+NPS5_CHEAT_KEYS_SCRIPT	kyty	automated checks only: scripted cheat key presses `<seconds>:<0|->[,...]` (retried while the patches are not resolved); needs NPS5_CHEAT_KEYS=1	src/graphics/host_gpu/renderer/cheatKeys.h
 NPS5_CHECKED_PTR	ps5recomp		pkg/cli/cli.go
 NPS5_COMPILE_GATE	kyty	shared fan-out of driver pipeline builds for the replay workers and the compute prewarm (default on; 0 lifts it)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 NPS5_COMPILE_THREADS	kyty	number of compile workers (prepare, launch phase, metallib build); default logical cores - 4, at least 2	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
@@ -2139,6 +2144,7 @@ NPS5_EH_TRACE	ps5recomp		pkg/runtime/core/nps5_eh.c
 NPS5_ENTRY_DIR	ps5recomp	the entry repository (nativeps5) checkout `nps5 build` finds scripts/gamepack.py in	pkg/pack/gamezip.go
 NPS5_EXPLAIN_ADDRS	ps5recomp		pkg/disasm/cfg.go
 NPS5_EXTRA_ENV	nativeps5		tests/compare_env.sh
+NPS5_FLOWERS	nativeps5	`off` (or `0`) = no flowers (same as `nps5 run --flowers off`; default `on`): the profile's flowers-only drawskip rows are skipped by Kyty from the first frame; for weaker / 16 GB Macs; Kyty only; a title without such rows starts unchanged with a warning	scripts/nps5lib/run.py
 NPS5_FLUSH_STATS	anyps5		core/shader/recompiler/Translation/src/TranslationContext/OperandAccess.cpp
 NPS5_FONT_LAYOUT	ps5recomp	hhea = old font layout (ascender) instead of the face bbox	pkg/runtime/modules/libSceFont/ps4_font.c
 NPS5_FOO	nativeps5		tests/test_bugreport.py
@@ -2270,6 +2276,11 @@ NPS5_PERF_HZ	ps5recomp		pkg/runtime/core/nps5_perf.c
 NPS5_PERF_PRINT	ps5recomp		pkg/runtime/core/nps5_perf.c
 NPS5_PHYS_DTCLAMP_HZ	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_DTCLAMP_OBJ	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
+NPS5_PHYS_DTSUB_MAX	ps5recomp	physsub: most calls of one substepped object update per frame (2..8, default 4)	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
+NPS5_PHYS_DTSUB_OBJ	ps5recomp	physsub (default off): `all` or names of NPS5_PHYS_DTCLAMP_OBJ slots that run n x dt/n (each <= 1/hz, real time) instead of one clamped call; experiment plumbing, no title profile sets it	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
+NPS5_PHYS_LIVE_FILE	ps5recomp	live physics key: the state file Kyty writes and the runtime reads (default ${TMPDIR:-/tmp}/nps5_physlive_<pid>)	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
+NPS5_PHYS_LIVE_KEY	ps5recomp	`1` = the live physics key (playtest, default off): key 9 cycles the physics dt mode (clamp, split, clamp-noobj, off; object-only titles: object clamps on / off), Shift+9 shows it; it wins over the scenery key 9 (shadowed in the 4 help panel). Read by Kyty and the runtime	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
+NPS5_PHYS_LIVE_OBJONLY	kyty	`1` = the live physics key toggles only the object dt clamps (a title without a world step shim; profile word of PPSA01325)	src/graphics/host_gpu/renderer/sceneSkip.cpp
 NPS5_PHYS_SPRING	ps5recomp	physsub: bridge spring steps <= 1/600 s (default 1; 0 = unchanged)	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_SPRING_HZ	ps5recomp	physsub: spring step rate (600)	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
 NPS5_PHYS_SPRING_LOG	ps5recomp	physsub: per-bridge spring log	pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
@@ -2299,6 +2310,8 @@ NPS5_PKGFSD_TEST_BIN	ps5recomp	tools/pkgref_unit.sh: also test against this real
 NPS5_PKGFSD_TIMEOUT_SEC	ps5recomp	seconds a package helper may take to reply before it is killed and the read fails with EIO (default 30, 0 = off)	pkg/runtime/kernel/vfs/nps5_pkgref.c
 NPS5_PKG_CACHE_DIR	ps5recomp	passed to the package helper as --cache-dir (its block index cache)	pkg/runtime/kernel/vfs/nps5_pkgref.c
 NPS5_PKG_CACHE_MIB	ps5recomp	passed to the package helper as --cache-mib (block cache; default 32)	pkg/runtime/kernel/vfs/nps5_pkgref.c
+NPS5_PLAYROOM_CHEAT_JUMP	ps5recomp	cheat (opt-in, default off): `1` = infinite jumps on Astro's Playroom 01.905 (always the double jump, so a held Cross climbs). Also the in-game key 0 with NPS5_CHEAT_KEYS=1	profiles/patches/PPSA01325.json
+NPS5_PLAYROOM_GODMODE	ps5recomp	cheat (opt-in, default off): `1` = invincible on Astro's Playroom 01.905 (falls and kill volumes may still respawn). Also the in-game key - with NPS5_CHEAT_KEYS=1	profiles/patches/PPSA01325.json
 NPS5_PPROF	ps5recomp		cmd/ps4-recomp/main.go
 NPS5_PREBUILD	anyps5		core/libs/prx/libSceAgcDriver/Execution/src/Driver/Presentation.cpp
 NPS5_PREBUILD_SCREEN	anyps5		core/libs/prx/libSceAgcDriver/Execution/src/Driver/Presentation.cpp
@@ -2323,6 +2336,7 @@ NPS5_PUBLIC_DIR	nativeps5		scripts/build.sh
 NPS5_RECOMP_DIR	nativeps5		nps5.conf.example
 NPS5_REGRESS_SKIP	nativeps5		scripts/nps5lib/regress.py
 NPS5_RENDER	ps5recomp	auto (default) | 720 | 540: render scale; 720 = v1.2.1 (v1.2.2)	pkg/runtime/core/nps5_rscale.c
+NPS5_RENDER_DT_MAX_US	ps5recomp	timestep (default off): caps the frame dt the title's render-stage update reads (us); gameplay dt unchanged. Experiment plumbing: NOT a fix for the wind / grass flicker (still open)	pkg/runtime/modules/libSceAnyPS5/nps5_timestep.c
 NPS5_RENDER_FILE	ps5recomp	a file holding auto|720|540 overrides the render-scale mode while it exists (checked twice a second; v1.2.2)	pkg/runtime/core/nps5_rscale.c
 NPS5_RENDER_LEVELS	ps5recomp	per-level render scale: <level>=auto|720|540,...,*=<mode> (v1.2.2)	pkg/runtime/core/nps5_rscale.c
 NPS5_RENDER_LOG	ps5recomp	0 = render-scale switches only, 1 (default) = + a status line every 30 s, 2 = + every 5 s (v1.2.2)	pkg/runtime/core/nps5_rscale.c

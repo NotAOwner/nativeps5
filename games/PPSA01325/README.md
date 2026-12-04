@@ -21,6 +21,13 @@ nativeps5-kyty #3), reviewed and folded into v1.4.7.
   `scripts/nps5 cache prepare PPSA01325` once after `nps5 build`.
 - **Memory:** the profile keeps the 17408 MiB footprint guard on 24 GB Macs and up; a 16 GB Mac is untested.
 - **Frame rate:** not measured; no claim.
+- **Level names:** the name after `level:` is one level folder name (letters, digits, `_ . -`); anything else is refused. The game
+  does not check it: a name it does not know leaves you in the hub.
+- **Cheats (v1.4.8, opt-in, off by default):** `--env KYTY_SCENE_KEYS=1 --env NPS5_CHEAT_KEYS=1`, then 0 = infinite jumps (always the
+  double jump, so holding Cross climbs) and - = invincible, or start with `NPS5_PLAYROOM_CHEAT_JUMP=1` / `NPS5_PLAYROOM_GODMODE=1`
+  ([keyboard.md](../../docs/keyboard.md#opt-in-number-keys-all-off-by-default)). Single player; falls may still send you back.
+- **Physics (v1.4.8):** the profile clamps three per-frame object updates (a plant, the grass mover, the fan lift) to 1/60 s.
+  `--env NPS5_PHYS_LIVE_KEY=1` makes key 9 switch these clamps on and off in game (Shift+9 shows the state), for comparing.
 - **Profile files:** [game.tsv](game.tsv), [scenes.tsv](scenes.tsv), [promotions.tsv](promotions.tsv).
 
 ## Set it up

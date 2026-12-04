@@ -79,11 +79,23 @@ in the first level (n=1 each, 95 s): 24.8 fps at 98 % game speed with MetalFX 72
 | F7, F8, 1-3, F6 / Tab / Backspace | mouse-to-stick, keyboard player, pad setting cycles, touchpad, keyboard pad |
 | Cmd+Shift+F | live frame-rate floor cycle; opt-in: `--env NPS5_FRAMERATE_HOTKEY=1` |
 | 4-9 | scenery keys; opt-in: `--scenery-keys on`. 4 help, 5 preset (balanced / performance), 6 flowers, 7 grass, 8 moss, 9 other |
+| 0, - | cheats (v1.4.8); opt-in: `--env KYTY_SCENE_KEYS=1 --env NPS5_CHEAT_KEYS=1`. 0 infinite jumps (hold Cross to keep climbing), - invincible ([keyboard.md](keyboard.md#opt-in-number-keys-all-off-by-default)) |
 
 The scenery keys change the level files, so **a change shows when you enter a level again** (back to the world map and
-in). No instant per-draw rows ship for any title, so Kyty's log line `0 shader pairs active` is expected. 01.019 covers
-the same levels and categories as 01.007 (Sky Garden and Apes on the Loose). A key press could not be scripted in our
+in). Since v1.4.8 01.019 also ships instant per-draw rows for the flowers of four levels (key 6 acts on them at once there;
+other levels and categories log `0 shader pairs active`, which is expected). 01.019 covers the same levels and categories
+as 01.007 (Sky Garden and Apes on the Loose). A key press could not be scripted in our
 runs; a check with real keys on 01.019 is still open (see Known issues).
+
+### Flowers off (v1.4.8, opt-in, for weaker or 16 GB Macs)
+
+```sh
+scripts/nps5 run PPSA21567 --play --flowers off
+```
+
+(or `NPS5_FLOWERS=off`). The flowers of four levels are not drawn, from the first frame, with no keys needed; nothing else
+changes. Measured on box 3 (M5 Pro, 540p, 0 live compiles, wall ms per frame): 47.4 -> 45.4 in one level, 46.0 -> 41.9 in
+another, game speed 98-105 %. The yellow flowers are gone; the rest looks the same. Kyty back end only; off by default.
 
 ### Bring your 01.007 save
 

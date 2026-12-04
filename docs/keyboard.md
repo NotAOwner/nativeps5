@@ -33,6 +33,31 @@ dialog writes. `nps5 run` has no keymap option yet, so without the launcher the 
 The window keys (F11 fullscreen, F2 performance overlay, Cmd+Q quit and more) are listed in
 [the ASTRO BOT EU 01.019 note](astrobot-eu-01019.md#keys); they work the same for every title.
 
+## Opt-in number keys (all off by default)
+
+These keys only exist when you turn them on. Off, the keys reach the game as before.
+
+| Key | What it does | Turn it on with |
+|---|---|---|
+| 4 | Help panel: lists the keys below and their state. | `nps5 run <id> --scenery-keys on` |
+| 5 / 6 / 7 / 8 / 9 | Scenery: preset cycle, flowers, grass, small moss, other decoration. | `--scenery-keys on` |
+| 0 | Cheat: infinite jumps, on or off. | `--env KYTY_SCENE_KEYS=1 --env NPS5_CHEAT_KEYS=1` |
+| - (minus) | Cheat: invincible, on or off. | `--env KYTY_SCENE_KEYS=1 --env NPS5_CHEAT_KEYS=1` |
+| 9 | Physics mode, next one (a playtest aid); Shift+9 shows the current mode. | `--env NPS5_PHYS_LIVE_KEY=1` |
+
+The number row and the numpad both work. The cheat keys need `KYTY_SCENE_KEYS=1` (it hosts the help
+panel and the short message after each press; `--scenery-keys on` sets it too on a title with scenery rows). They work on titles whose profile has the
+cheat patches (ASTRO BOT 01.007 and EU 01.019, Astro's Playroom), single player only.
+Invincible refuses hits; falls and other kill volumes still send you back to the checkpoint.
+
+**Key 9 when both are on:** the physics key wins. With `NPS5_PHYS_LIVE_KEY=1` the key 9 is the physics
+key, and the help panel shows the scenery "9" line as taken by the physics key. Keys 4 to 8 keep
+their scenery meaning, and 0 and minus stay the cheat keys.
+
+You can also start with a cheat already on, without the keys: `--env NPS5_ASTRO_CHEAT_JUMP=1` or
+`NPS5_ASTRO_GODMODE=1` (ASTRO BOT), `NPS5_PLAYROOM_CHEAT_JUMP=1` or `NPS5_PLAYROOM_GODMODE=1`
+(Astro's Playroom). The full list of words is [env_switches.tsv](env_switches.tsv).
+
 ## Mouse as touch pad
 
 Hold the left mouse button and drag in the game window: that is one finger on the touch pad. A short
