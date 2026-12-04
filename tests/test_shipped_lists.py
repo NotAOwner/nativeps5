@@ -24,7 +24,7 @@ SAROS_V145_SHA256 = "99132a84c213879424a43e625fc4ed051238c3dd1894aa8db973e377172
 # cache) + the box 3 sessions (1012 pipelines), rebound with kyrebind (USER 2026-12-03, pipelines.kyplst.ship): the upstream records
 # carried another binding layout and never published (719 of 1012). 370 shaders, 423 permutations, 462 pipelines; verify --programs,
 # fresh prepare + hub run from the USER's save. Update only together with a PPSA01325 prepare + run.
-PLAYROOM_SHA256 = "340982f25ced0b5bd706687c1715234a454fcedd483ff0a09035c74bb54d841c"
+PLAYROOM_SHA256 = "bd65f801203a7696c26d5f7b018ea7bcdbd960d059564cd1732733b52edcc286"
 
 HAVE_ZSTD = True
 try:
