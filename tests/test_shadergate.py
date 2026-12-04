@@ -79,6 +79,20 @@ class Prepare(unittest.TestCase):
         self.assertFalse(self.ok(prep(extra="prepare: Metal shaders: 40 compiled, 2 failed to compile (x)")))
 
 
+    def test_failed_warm_start_fails(self):
+        # v1.4.8 RC gates: the build folder was gone, so both warm starts died at the first tier-1 miss (rc 1, 2-3 s). The prepare
+        # still ended rc 0 and the gate PASSED, and the window helper pipelines (Playroom 4, SAROS 1 + 1 library) that only a warm
+        # start builds were compiled live by the next start: zero-live-compile FAIL on two titles.
+        w1 = "prepare: warm start 1 of 2: a short normal start builds the window's own helper pipelines (title)"
+        w2 = "prepare: warm start 2 of 2: a short normal start builds the window's own helper pipelines (title)"
+        bad = "prepare: warning: warm start 1 ended rc=1; the first normal starts may compile a few helper pipelines"
+        self.assertTrue(self.ok(prep(extra=w1 + "\n" + w2)))
+        self.assertTrue(self.ok(prep()))                                     # --no-warm: no warm start lines at all
+        ok, lines = G.judge_prepare(prep(extra=w1 + "\n" + bad))
+        self.assertFalse(ok)
+        self.assertTrue(any("warm start 1 ended rc=1" in l for l in lines), lines)
+        self.assertFalse(self.ok(prep(extra=w1 + "\n" + w2 + "\n" + bad.replace("start 1", "start 2").replace("rc=1", "rc=-15"))))
+
 class GameRun(unittest.TestCase):
     def ok(self, t, allow=None):
         return G.judge_game(t, allow)[0]

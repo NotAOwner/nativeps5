@@ -13,6 +13,8 @@ prepare FAILS unless
   * "Compute prewarm: N requested, N built and published, ... 0 failed",
   * the last "[kk-archive] stats" line has pending 0 (or that many written by the segment / close flush lines after it) and libraries 0 (libraries compiled from source),
   * "Prepare shaders: done" was reached, no "failed to compile" count > 0, and the last prepare-progress line is complete.
+  * no warm start failed ("prepare: warning: warm start N ended rc=X" in prepare.out, v1.4.8: the prepare itself still ends rc 0, and
+    the helper pipelines only a warm start builds then compile live in the next start).
   (A progress counter that counts failures as done cannot hide them: the failed/skipped counters are read, not the X/X.)
 game FAILS on ANY shader, pipeline or compute compile before the launch line or during the run: precompile "compiled" > 0, the last
   kk-archive stats "libraries" > 0 or pipelines "compiled" > 0, a "[kk-metallib]" miss, or a failed compute prewarm. ("Compute prewarm: N requested, N built" at launch is the list replay loading
@@ -66,6 +68,7 @@ GPU_CLASS = re.compile(r"GPU class (\S+?)[,;)\s]")
 MSL_COMPUTE = re.compile(r"\[kk-mslinject\] override (\S+) ")
 MSL_GFX = re.compile(r"\[kk-mslinject\] gfx override (\S+) ")
 LAUNCH = re.compile(r"^Launch phase:|KYTY_EVENT: first-flip", re.M)
+WARM_FAILED = re.compile(r"prepare: warning: warm start (\d+) ended rc=(-?\d+)")
 
 
 def read_allow(path):
@@ -272,6 +275,9 @@ def judge_prepare(text, allow=None, custom=None, gpu=None, route=None):
     for n in FAILED_TO_COMPILE.findall(text):
         if int(n):
             bad.append("%s failed to compile (Metal shaders/graphics)" % n)
+    for i, rc in sorted(set(WARM_FAILED.findall(text))):          # a log given twice (run dir + a copy) counts once
+        bad.append("warm start %s ended rc=%s: the window helper pipelines only a warm start builds are not in the archive, the next "
+                   "start compiles them live (build folder missing? a run that dies at a [tier1] miss = rebuild, then prepare again)" % (i, rc))
     pr = last(PROGRESS, text)
     if pr:
         v = list(map(int, pr.groups()))
