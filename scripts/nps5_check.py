@@ -81,7 +81,7 @@ PROFILE_FILES = {"README.md", "game.tsv", "patches.py", "bench.tsv", "validated.
                  "metal-shaders.tsv", "metal-shaders.tsv.verified", "metal-gfx-pairs.tsv", "metal-gfx-pairs.tsv.verified", "fast-math-deny.txt",
                  "metal-guests.tsv", "metal-digests.tsv", "override-guard.baseline", "promotions.tsv",
                  "keyguard-account.tsv", "keyguard.record", "metal-expected.tsv", "pipelines.kyplst.ship", "harvestall-account.tsv",
-                 "shader-manifest.tsv", "shader-policy.tsv"}
+                 "shader-manifest.tsv", "shader-policy.tsv", "foliage.tsv"}
 # keyguard (scripts/nps5lib/keyguard.py): games/<id>/keyguard.record is the release gate's PASS "every shipped Metal row is reachable by the key
 # this stack produces", bound to the Kyty commit of components.lock, kosmickrisp/EXPECTED_TREE and the sha256 of the lists. A tree whose
 # record names another Kyty, KosmicKrisp tree or list is refused (the 2026-11-27 lesson: a code-generation change silently de-keyed 116 rows);
@@ -279,6 +279,26 @@ def check_deny_list(data):
         if not line or DENY_ROW_RE.match(line) or (line.startswith(b"#") and len(line) <= 200 and not re.search(rb"[;{}]", line)):
             continue
         bad.append("line %d is not a guest shader hash (16 hex digits) or a comment" % n)
+        if len(bad) >= 3:
+            break
+    return bad
+
+
+# games/<title id>/foliage.tsv (Kyty KYTY_FOLIAGE_FILE, v1.4.9; profile key foliage_table): foliage lever rows only, keys and dword offsets:
+# still <scene|*> <vs> <ps|-> <offsets>[ <value>] / fast <scene|*> <vs> <ps|-> <ops> (games/game.py foliage_table_problems has the full grammar).
+FOLIAGE_ROW_RE = re.compile(rb"^(?:still\t(?:\*|[A-Za-z0-9_]+)\t[0-9a-f]{16}\t(?:-|[0-9a-f]{16})\t\d+(?:,\d+){0,3}(?:\t[0-9a-fx]{1,10})?"
+                            rb"|fast\t(?:\*|[A-Za-z0-9_]+)\t[0-9a-f]{16}\t(?:-|[0-9a-f]{16})\t(?:nostore|\d+[xyzw]=\d+[xyzw])(?:,(?:nostore|\d+[xyzw]=\d+[xyzw]))*)$")
+
+
+def check_foliage_table(data):
+    """-> reasons a games/<id>/foliage.tsv is refused: anything but short prose comments and foliage lever rows."""
+    if b"\0" in data or len(data) > (64 << 10):
+        return ["a foliage lever table is a short text file"]
+    bad = []
+    for n, line in enumerate(data.split(b"\n"), 1):
+        if not line or FOLIAGE_ROW_RE.match(line) or (line.startswith(b"#") and len(line) <= 200 and not re.search(rb"[;{}]", line)):
+            continue
+        bad.append("line %d is not a foliage lever row or a comment" % n)
         if len(bad) >= 3:
             break
     return bad
@@ -725,6 +745,10 @@ class Check:
             for why in check_deny_list(data):
                 F(f": {why}")
             return
+        if profile and profile.group(2) == "foliage.tsv":
+            for why in check_foliage_table(data):
+                F(f": {why}")
+            return
         if profile and profile.group(2) == "metal-digests.tsv":
             for why in check_digests_list(data):
                 F(f": {why}")
@@ -878,6 +902,9 @@ def selftest():
     clean["games/PPSA00000/harvestall-account.tsv"] = b"# account\nfs\t0123456789abcdef\tabsent\trow of another build of the game\n"
     planted["games/PPSA00007/harvestall-account.tsv"] = b"fs\t0123456789abcdef\tabsent\tfloat4 main0(float4 v) { return v; }\n"   # code in an account
     planted["games/PPSA00004/fast-math-deny.txt"] = b"0123456789abcdef\nfloat4 main0(float4 v) { return v; }\n"   # code in a deny list
+    clean["games/PPSA00000/foliage.tsv"] = (b"# foliage lever rows\nstill\t*\t0123456789abcdef\t-\t196,200\n"
+                                           b"fast\tlvl_a\t0123456789abcdef\tfedcba9876543210\tnostore,1w=0x\n")   # v1.4.9 foliage table: keys + offsets
+    planted["games/PPSA00008/foliage.tsv"] = b"still\t*\t0123456789abcdef\t-\t196\nfloat4 main0(float4 v) { return v; }\n"   # code in a foliage table
     with tempfile.TemporaryDirectory() as d:
         git("init", "-q", cwd=d)
         for k, v in {**planted, **clean}.items():

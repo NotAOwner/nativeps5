@@ -716,6 +716,24 @@ class T(unittest.TestCase):
             self.assertIn(s, out)
         self.assertFalse(os.path.exists(c.dir))
 
+    def test_prepare_passes_compose_the_play_profile(self):
+        # v1.4.9 (MEM16 12-05: a prepare without the play words -> 1675 pipelines compiled live in play): every prepare pass is a plain
+        # `nps5 run <id>` (the player's composition: profile words such as KYTY_DRIVER_CACHE_PERSIST_MAP / KK_SPIRV_COMPRESS, the titles KK and
+        # Kyty), with no arm, back end, binary or KosmicKrisp override and no word that turns a profile word off
+        c = self.ctx(); os.makedirs(c.dir); calls = []
+        def runner(cmd, env=None, capture=False):
+            if capture: return 0, "  shaders 1\n  permutations 2, pipelines 3\n"
+            calls.append(cmd); return 0
+        rc, out, err = self.run_main(["prepare", "PPSA00001"], runner)
+        self.assertEqual(rc, 0, err); self.assertTrue(calls)
+        for cmd in calls:
+            self.assertEqual(cmd[1:4], [os.path.join(cache.REPO, "scripts", "nps5"), "run", "PPSA00001"])
+            for opt in ("--arm", "--gpu", "--bin", "--patch"):
+                self.assertNotIn(opt, cmd)
+            words = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--env"]
+            for w in words:
+                self.assertFalse(w.startswith(("KK_SPIRV_COMPRESS=", "KYTY_DRIVER_CACHE_PERSIST_MAP=", "KYTY_FOLIAGE_", "VK_DRIVER_FILES=", "NPS5_KYTY_GPU_LIB=")), w)
+
     def test_prepare_writes_prepared_tsv_and_clears_the_old_dir(self):
         c = self.ctx(); os.makedirs(c.dir); open(os.path.join(c.dir, "stale.bin"), "w").write("x")
         calls = []

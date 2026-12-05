@@ -21,6 +21,8 @@ canonical_lineage	eu_base
 # ---- Back end ----
 gpu	kyty
 preset	titles/kyty-preset.env
+# v1.4.9: the foliage lever table (Kyty KYTY_FOLIAGE_FILE, kyty back end only; keys and dword offsets, README.md "Foliage wind lever")
+foliage_table	games/PPSA21567/foliage.tsv
 window	1920x1080
 direct_mem_mib	13824
 host_import_mib	16384
@@ -226,6 +228,11 @@ env	KYTY_CLOSE_SAVE_TIMEOUT_MS=5000	gpu=kyty	closing the window exits within 5 s
 env	KYTY_FLIGHTREC_ALLTHREADS=1	gpu=kyty	flight-recorder dumps (only when KYTY_FLIGHTREC is on) backtrace every thread
 # v1.4 default (README "Options on by default"; off: `--env NPS5_QOS_GPU=off`)
 env	NPS5_QOS_GPU=rt	gpu=kyty	the GPU-feeding threads run at real-time priority (Sky Garden A/B/A on an M5: mean frame time 41.7 / 38.9 / 41.1 ms, -6.1 %, game speed 98-99 %)
+# v1.4.9 defaults (README "Options on by default"; off as noted per row). Global-illumination probes off is a recomp patch default
+# (profiles/patches/PPSA21567.json gi_probes, baked into the build): off with `--env NPS5_ASTRO_GI_PROBES_OFF=0`.
+env	KYTY_FOLIAGE_START=still=0,fast=1	gpu=kyty	wind foliage without its feedback store (FAST 1; the vertex output is exact, only the game's own wind-displacement feedback is gone): the GPU keeps vertex reuse, wind-heavy levels -6.7..-18 ms per frame (M5); every switchable state is built by the prepare (KYTY_FOLIAGE_PREWARM). Off: `--env KYTY_FOLIAGE_START=fast=0`
+env	KYTY_DRIVER_CACHE_PERSIST_MAP=1	gpu=kyty	shmem16: the driver cache file stays a read-only mapping that KosmicKrisp borrows (its shaders' packed Metal source is not copied to the heap); with the next word about -1.6 GB footprint in one level on an M5 at the same speed. Off: `--env KYTY_DRIVER_CACHE_PERSIST_MAP=0`
+env	KK_SPIRV_COMPRESS=2	gpu=kyty	shmem16: KosmicKrisp keeps shader-module SPIR-V packed in a per-process spill file (read only on a pipeline-stage cache miss). Off: `--env KK_SPIRV_COMPRESS=0`
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps: kernel panic 2026-11-16
 env_forbidden	APS5_PROFILE_GPU	GPU timestamp counter-heap profiling
 env_forbidden	APS5_PROFILE_PASSES	GPU timestamp counter-heap profiling

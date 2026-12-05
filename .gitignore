@@ -38,6 +38,7 @@ __pycache__/
 !/games/*/harvestall-account.tsv
 !/games/*/keyguard.record
 !/games/*/promotions.tsv
+!/games/*/foliage.tsv
 !/games/*/override-guard.baseline
 !/games/*/metal-shaders.tsv.verified
 !titles/README.md

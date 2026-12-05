@@ -373,6 +373,15 @@ def check_profile(p, schema):
     preset = p.one("preset")
     if preset and v_relpath([preset], "") is None and not os.path.isfile(os.path.join(REPO, preset)) and not p.provisional:
         W("game.tsv", None, "preset file %s not found in the repository" % preset)
+    # foliage lever table (Kyty KYTY_FOLIAGE_FILE): keys and dword offsets only, checked row by row
+    ft = p.one("foliage_table")
+    if ft and v_relpath([ft], "") is None:
+        fp = os.path.join(REPO, ft)
+        if not os.path.isfile(fp):
+            E("game.tsv", None, "foliage_table %s not found in the repository" % ft)
+        else:
+            for n, msg in foliage_table_problems(fp):
+                E(ft, n, msg)
     # patches.py BUILDS vs build rows (parsed, never executed)
     pp = os.path.join(p.dir, "patches.py")
     if os.path.isfile(pp):
@@ -615,6 +624,29 @@ def read_preset(path):
     return out
 
 
+FOLIAGE_HEX = re.compile(r"[0-9a-f]{16}")
+FOLIAGE_OP = re.compile(r"nostore|[0-9]+[xyzw]=[0-9]+[xyzw]")
+
+
+def foliage_table_problems(path):
+    """Rows of a foliage lever table (Kyty foliageLever.h grammar, tab separated): `still <scene|*> <vs> <ps|-> <offsets>
+    [<value>]` and `fast <scene|*> <vs> <ps|-> <op>[,<op>...]`. -> [(line, message)]; Kyty itself skips a bad line (counted)."""
+    out = []
+    for n, c in read_rows(path):
+        if c[0] not in ("still", "fast"): out.append((n, "kind must be still or fast (got %r)" % c[0])); continue
+        if len(c) < 5 or len(c) > (6 if c[0] == "still" else 5): out.append((n, "%s row has %d columns" % (c[0], len(c)))); continue
+        if not (c[1] == "*" or re.fullmatch(r"[A-Za-z0-9_]+", c[1])): out.append((n, "bad scene %r" % c[1]))
+        if not FOLIAGE_HEX.fullmatch(c[2]): out.append((n, "vertex program must be 16 lowercase hex"))
+        if not (c[3] == "-" or FOLIAGE_HEX.fullmatch(c[3])): out.append((n, "pixel program must be - or 16 lowercase hex"))
+        if c[0] == "still":
+            offs = c[4].split(",")
+            if not (1 <= len(offs) <= 4) or not all(o.isdigit() and int(o) % 4 == 0 for o in offs):
+                out.append((n, "still offsets: 1 to 4 dword-aligned byte offsets"))
+        elif not all(FOLIAGE_OP.fullmatch(o) for o in c[4].split(",")):
+            out.append((n, "fast ops: nostore or <param><comp>=<param><comp>"))
+    return out
+
+
 def compose_env(p, gpu=None, scene=None, build=None, cls=None, hw=None):
     """-> list of (KEY, VALUE, layer) in final order (one per key). Raises Err(code 78) on a forbidden word.
     hw: hardware dict (scripts/nps5lib/hw.py) or None; without it no hardware condition holds."""
@@ -651,6 +683,8 @@ def compose_env(p, gpu=None, scene=None, build=None, cls=None, hw=None):
     if r: put("NPS5_TITLE_RESOLUTION", r, "profile")
     so = p.one("scene_open_key")
     if so: put("NPS5_SCENE_OPEN_KEY", so, "profile")
+    ft = p.one("foliage_table")
+    if ft and gpu == "kyty": put("KYTY_FOLIAGE_FILE", os.path.join(REPO, ft), "profile")
     # launch-time shader preparation (docs: games/README.md "Nothing compiles while you play")
     for key, word in (("shader_prepare", "NPS5_SHADER_PREPARE"), ("shader_prepare_always", "KYTY_SHADER_PREPARE_ALWAYS"),
                       ("scene_tag_skip", "NPS5_SCENE_TAG_SKIP")):

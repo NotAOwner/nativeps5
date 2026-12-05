@@ -550,6 +550,80 @@ class AstroListTwinsTests(unittest.TestCase):
             self.assertIn("%s\t%s=1\tKEEP" % (tid, self.WORD), reg, tid)
 
 
+class AstroV149DefaultsTests(unittest.TestCase):
+    """v1.4.9 (USER 2026-12-05): ASTRO BOT EU 01.019 turns on the wind-foliage lever FAST 1 (foliage_table + KYTY_FOLIAGE_START) and the
+    shmem16 memory words (KYTY_DRIVER_CACHE_PERSIST_MAP=1 + KK_SPIRV_COMPRESS=2), kyty back end only; no other title carries them."""
+    WORDS = {"KYTY_FOLIAGE_START": "still=0,fast=1", "KYTY_DRIVER_CACHE_PERSIST_MAP": "1", "KK_SPIRV_COMPRESS": "2"}
+
+    def compose(self, tid, **kw):
+        p = game.Profile(os.path.join(game.REPO, "games", tid))
+        return {k: v for k, v, _ in game.compose_env(p, **kw)}
+
+    def test_astro_eu_kyty_carries_the_words_and_the_table(self):
+        env = self.compose("PPSA21567", gpu="kyty")
+        for k, v in self.WORDS.items():
+            self.assertEqual(env.get(k), v, k)
+        t = env["KYTY_FOLIAGE_FILE"]
+        self.assertEqual(os.path.realpath(t), os.path.realpath(os.path.join(game.REPO, "games", "PPSA21567", "foliage.tsv")))
+        self.assertEqual(game.foliage_table_problems(t), [])
+        rows = game.read_rows(t)
+        nostore = {c[2] for _, c in rows if c[0] == "fast" and "nostore" in c[4].split(",")}
+        self.assertEqual(len(nostore), 12)                      # every wind program with the feedback atomic
+        self.assertGreaterEqual(len([c for _, c in rows if c[0] == "still"]), 54)
+
+    def test_astro_eu_anyps5_carries_none(self):
+        env = self.compose("PPSA21567", gpu="anyps5")
+        for k in list(self.WORDS) + ["KYTY_FOLIAGE_FILE"]:
+            self.assertNotIn(k, env, k)
+
+    def test_other_titles_unchanged(self):
+        for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
+            if tid == "PPSA21567" or not os.path.isfile(os.path.join(game.REPO, "games", tid, "game.tsv")):
+                continue
+            for gpu in ("kyty", "anyps5"):
+                try:
+                    env = self.compose(tid, gpu=gpu)
+                except Exception:
+                    continue
+                for k in list(self.WORDS) + ["KYTY_FOLIAGE_FILE"]:
+                    self.assertNotIn(k, env, "%s %s %s" % (tid, gpu, k))
+
+    def test_register_rows(self):
+        reg = open(os.path.join(game.REPO, "games", "PPSA21567", "promotions.tsv")).read()
+        for k, v in self.WORDS.items():
+            self.assertIn("PPSA21567\t%s=%s\tKEEP" % (k, v), reg, k)
+
+
+class FoliageTableTests(Base):
+    """games/game.py foliage_table: the row grammar of Kyty's foliage lever table (synthetic tables only)."""
+    def table(self, text):
+        f = os.path.join(self.root, "fol.tsv"); open(f, "w").write(text); return game.foliage_table_problems(f)
+
+    def test_good_rows(self):
+        self.assertEqual(self.table("# c\nstill\t*\t00000000000000c1\t-\t196,200\nstill\tlvl_a\t00000000000000c2\t00000000000000d2\t8\t3f800000\n"
+                                    "fast\t*\t00000000000000c1\t-\tnostore,1w=0x,2x=0y\n"), [])
+
+    def test_bad_rows(self):
+        bad = self.table("thin\t*\t00000000000000c1\t-\t196\n"            # removed kind
+                         "still\t*\t00000000000000C1\t-\t196\n"            # upper case
+                         "still\t*\t00000000000000c1\t-\t198\n"            # not dword aligned
+                         "still\t*\t00000000000000c1\t-\t4,8,12,16,20\n"   # five pins
+                         "fast\t*\t00000000000000c1\tzz\tnostore\n"        # bad pixel program
+                         "fast\t*\t00000000000000c1\t-\tdrop\n"            # unknown op
+                         "fast\t../x\t00000000000000c1\t-\tnostore\n")     # bad scene
+        self.assertEqual(len(bad), 7, bad)
+
+    def test_profile_key(self):
+        ok = GAME + "foliage_table\tgames/PPSA21567/foliage.tsv\n"
+        errs, _ = self.check(game_tsv=ok)
+        self.assertEqual(errs, [])
+        p = self.prof(game_tsv=ok)
+        self.assertIn("KYTY_FOLIAGE_FILE", {k for k, _, _ in game.compose_env(p, gpu="kyty")})
+        self.assertNotIn("KYTY_FOLIAGE_FILE", {k for k, _, _ in game.compose_env(p, gpu="anyps5")})
+        errs, _ = self.check(game_tsv=GAME + "foliage_table\tgames/nope/foliage.tsv\n")
+        self.assertTrue(self.has(errs, "foliage_table games/nope/foliage.tsv not found"), errs)
+
+
 class AstroIndirectMeshTests(unittest.TestCase):
     """c2exec (D120): KYTY_NATIVE_INDIRECT_MESH=1 is an ASTRO BOT kyty profile word. 0 and "empty" change the Kyty codegen fingerprint
     (cold pipeline cache), so no profile may carry them; an empty value (--env KYTY_NATIVE_INDIRECT_MESH=) is the off switch."""

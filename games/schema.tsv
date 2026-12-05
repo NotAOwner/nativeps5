@@ -57,6 +57,7 @@ canonical_lineage	words	no	one	-	-	run	lineage `nps5 run` takes when titles/<id>
 patches_default	words	no	one	-	-	run	patches the canonical binary carries
 gpu	enum	yes	one	kyty|anyps5	-	run	default back end
 preset	relpath	no	one	-	-	run	env preset file for the default back end (titles/kyty-preset.env)
+foliage_table	relpath	no	one	-	-	run	Kyty foliage lever table (KYTY_FOLIAGE_FILE, kyty back end only): wind vertex program keys + const-buffer dword offsets / ops (games/README.md)
 env	envrow	no	many	-	-	run	env delta over the preset, optionally conditional
 env_forbidden	forbidrow	no	many	-	-	run	refused wherever it comes from
 env_required	forbidrow	no	many	-	-	run	KEY must be set in the final env (titles/<id>.env or --env) and, when it is a path, name an existing file; else refused, exit 78
