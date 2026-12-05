@@ -256,9 +256,12 @@ class CustomShaders(unittest.TestCase):
         self.assertEqual((eu["g17@os27"]["min_compute_distinct"], eu["g17@os27"]["min_gfx_distinct"]), (20, 3))
         self.assertEqual((eu["g18@os27"]["min_compute_distinct"], eu["g18@os27"]["min_gfx_distinct"]), (None, None))
         # v1.4.7: the g16 row is emitted (shadergate.py floors) from the RC cold prepare + 2 player-path runs, never 0 / 0 again
+        # v1.4.8: its use floors follow the 12-03 ctlvs pull (the deferred use part, as g17 above), measured in the laptop M4 Sky Garden smoke
         g16 = eu["g16@os27"]
-        self.assertEqual((g16["min_compute_used"], g16["min_gfx_used"], g16["min_compute_distinct"], g16["min_gfx_distinct"]), (20, 71, 20, 36))
+        self.assertEqual((g16["min_compute_used"], g16["min_gfx_used"], g16["min_compute_distinct"], g16["min_gfx_distinct"]), (20, 14, 20, 12))
         self.assertIn("EMITTED 2026-12-03 by shadergate.py floors", g16["reason"])
+        for t in ("FLOOR FOLLOW 2026-12-05 v1.4.8 use (USER OK 12-05", "gfx use 71 -> 14", "distinct 36 -> 12", "ctlvs", "x3_base"):
+            self.assertIn(t, g16["reason"])
 
     def test_distinct_and_tolerance(self):
         """USER 2026-12-01: all baseline distinct pairs must fire AND the use count must reach the low end of the noise band."""
