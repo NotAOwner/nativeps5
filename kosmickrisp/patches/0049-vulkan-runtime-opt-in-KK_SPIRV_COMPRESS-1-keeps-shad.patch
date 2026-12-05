@@ -1,0 +1,348 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computerguy526 <355510486+computerguy526@users.noreply.github.com>
+Date: Sat, 28 Nov 2026 17:56:51 +0000
+Subject: [PATCH] vulkan/runtime: opt-in KK_SPIRV_COMPRESS=1 keeps shader
+ module SPIR-V LZFSE-packed (nps5 gta-mem2)
+
+vk_common_CreateShaderModule keeps a full copy of every module's SPIR-V for
+the module's life (PPSA38500: 467 MB in 1651 modules). It is read only on a
+pipeline-stage cache miss (spirv_to_nir) and by vk_shader_module_spirv_version.
+With the switch, modules >= 4 KiB that pack to <= 3/4 are stored packed and
+unpacked into a temporary buffer for those reads (vk_shader_module_spirv).
+The module hash is computed from the raw code, so pipeline-cache keys and the
+driver cache are unchanged. Default off; Apple only (libcompression).
+
+Test: kk_spirv_pack_test (GPU-free codec round trip, refusals, switch parse).
+
+Generated-by: LLM
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit 42a7283148c4b8fd6bb491d274ec8e3479e250a2)
+---
+ src/kosmickrisp/vulkan/meson.build            |  7 ++
+ .../vulkan/tests/kk_spirv_pack_test.c         | 51 ++++++++++
+ src/vulkan/runtime/vk_pipeline.c              | 11 ++-
+ src/vulkan/runtime/vk_shader_module.c         | 44 ++++++++-
+ src/vulkan/runtime/vk_shader_module.h         | 10 ++
+ src/vulkan/runtime/vk_spirv_pack.h            | 95 +++++++++++++++++++
+ 6 files changed, 215 insertions(+), 3 deletions(-)
+ create mode 100644 src/kosmickrisp/vulkan/tests/kk_spirv_pack_test.c
+ create mode 100644 src/vulkan/runtime/vk_spirv_pack.h
+
+diff --git a/src/kosmickrisp/vulkan/meson.build b/src/kosmickrisp/vulkan/meson.build
+index 7e06988..219b43b 100644
+--- a/src/kosmickrisp/vulkan/meson.build
++++ b/src/kosmickrisp/vulkan/meson.build
+@@ -231,4 +231,11 @@ if with_tests
+       suite : ['kosmickrisp'],
+     )
+   endforeach
++  # nps5 gta-mem2: KK_SPIRV_COMPRESS codec (src/vulkan/runtime/vk_spirv_pack.h)
++  test(
++    'kk_spirv_pack_test',
++    executable('kk_spirv_pack_test', files('tests/kk_spirv_pack_test.c'),
++               link_args : ['-lcompression'], build_by_default : false),
++    suite : ['kosmickrisp'],
++  )
+ endif
+diff --git a/src/kosmickrisp/vulkan/tests/kk_spirv_pack_test.c b/src/kosmickrisp/vulkan/tests/kk_spirv_pack_test.c
+new file mode 100644
+index 0000000..bcf1dc8
+--- /dev/null
++++ b/src/kosmickrisp/vulkan/tests/kk_spirv_pack_test.c
+@@ -0,0 +1,51 @@
++/* nps5 gta-mem2: GPU-free test of KK_SPIRV_COMPRESS packing (src/vulkan/runtime/vk_spirv_pack.h).
++ * Synthetic SPIR-V-shaped words only. */
++#include "../../../vulkan/runtime/vk_spirv_pack.h"
++
++#include <stdio.h>
++#include <string.h>
++
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("kk_spirv_pack_test: failed: %s\n", what); failures++; } } while (0)
++
++static uint32_t rng = 12345u;
++static uint32_t next(void) { rng = rng * 1664525u + 1013904223u; return rng; }
++
++int
++main(void)
++{
++   EXPECT(!vk_spirv_pack_enabled_from(NULL) && !vk_spirv_pack_enabled_from("") &&
++             !vk_spirv_pack_enabled_from("0"), "switch default off");
++   EXPECT(vk_spirv_pack_enabled_from("1"), "switch on");
++
++   /* A SPIR-V-like stream: header + repetitive instruction words (packs well). */
++   enum { N = 64 * 1024 };
++   static uint32_t words[N];
++   words[0] = 0x07230203u; words[1] = 0x00010600u; words[2] = 0; words[3] = 5000; words[4] = 0;
++   for (unsigned i = 5; i < N; i += 4) {
++      words[i] = (4u << 16) | 0x81u; /* OpIAdd-shaped */
++      if (i + 1 < N) words[i + 1] = 7;
++      if (i + 2 < N) words[i + 2] = 100 + (i & 255);
++      if (i + 3 < N) words[i + 3] = 100 + ((i + 1) & 255);
++   }
++   static uint8_t packed[sizeof(words)];
++   const size_t n = vk_spirv_pack(words, sizeof(words), packed, sizeof(packed));
++   EXPECT(n != 0 && n <= sizeof(words) / 4 * 3, "repetitive SPIR-V packs below 3/4");
++   void *back = n ? vk_spirv_unpack(packed, n, sizeof(words)) : NULL;
++   EXPECT(back != NULL && memcmp(back, words, sizeof(words)) == 0, "round trip is exact");
++   free(back);
++   EXPECT(n == 0 || vk_spirv_unpack(packed, n, sizeof(words) - 4) == NULL, "wrong raw size is refused");
++   EXPECT(n == 0 || vk_spirv_unpack(packed, n / 2, sizeof(words)) == NULL, "truncated input is refused");
++
++   /* Too small: kept raw. */
++   EXPECT(vk_spirv_pack(words, VK_SPIRV_PACK_MIN_BYTES - 4, packed, sizeof(packed)) == 0,
++          "below the minimum stays raw");
++
++   /* Random words do not pack: kept raw. */
++   static uint32_t noise[N];
++   for (unsigned i = 0; i < N; i++) noise[i] = next();
++   EXPECT(vk_spirv_pack(noise, sizeof(noise), packed, sizeof(packed)) == 0, "incompressible stays raw");
++
++   if (failures == 0) printf("kk_spirv_pack_test: ok (0 failures)\n");
++   return failures != 0;
++}
+diff --git a/src/vulkan/runtime/vk_pipeline.c b/src/vulkan/runtime/vk_pipeline.c
+index d134e22..1658409 100644
+--- a/src/vulkan/runtime/vk_pipeline.c
++++ b/src/vulkan/runtime/vk_pipeline.c
+@@ -194,9 +194,13 @@ vk_pipeline_shader_stage_to_nir(struct vk_device *device,
+ 
+    const uint32_t *spirv_data;
+    uint32_t spirv_size;
++   void *spirv_tmp = NULL; /* nps5 gta-mem2: unpacked KK_SPIRV_COMPRESS copy */
+    if (module != NULL) {
+-      spirv_data = (uint32_t *)module->data;
++      spirv_data = vk_shader_module_spirv(module, &spirv_tmp);
+       spirv_size = module->size;
++      if (unlikely(spirv_data == NULL))
++         return vk_errorf(device, VK_ERROR_OUT_OF_HOST_MEMORY,
++                          "packed shader module could not be unpacked");
+    } else {
+       const VkShaderModuleCreateInfo *minfo =
+          vk_find_struct_const(info->pNext, SHADER_MODULE_CREATE_INFO);
+@@ -214,8 +218,10 @@ vk_pipeline_shader_stage_to_nir(struct vk_device *device,
+                                      spirv_options, nir_options,
+                                      false /* internal */,
+                                      mem_ctx);
+-   if (nir == NULL)
++   if (nir == NULL) {
++      free(spirv_tmp);
+       return vk_errorf(device, VK_ERROR_UNKNOWN, "spirv_to_nir failed");
++   }
+ 
+    vk_set_subgroup_size(
+       nir, properties->subgroupSize, properties->minSubgroupSize,
+@@ -223,6 +229,7 @@ vk_pipeline_shader_stage_to_nir(struct vk_device *device,
+       info->pNext,
+       info->flags & VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT,
+       info->flags & VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT);
++   free(spirv_tmp);
+ 
+    if (pipeline_flags & VK_PIPELINE_CREATE_2_VIEW_INDEX_FROM_DEVICE_INDEX_BIT_KHR)
+       NIR_PASS(_, nir, nir_lower_view_index_to_device_index);
+diff --git a/src/vulkan/runtime/vk_shader_module.c b/src/vulkan/runtime/vk_shader_module.c
+index 7e73d28..ab61d31 100644
+--- a/src/vulkan/runtime/vk_shader_module.c
++++ b/src/vulkan/runtime/vk_shader_module.c
+@@ -30,6 +30,7 @@
+ #include "vk_nir.h"
+ #include "vk_pipeline.h"
+ #include "vk_util.h"
++#include "vk_spirv_pack.h"
+ 
+ void vk_shader_module_init(struct vk_device *device,
+                            struct vk_shader_module *module,
+@@ -40,6 +41,7 @@ void vk_shader_module_init(struct vk_device *device,
+    module->nir = NULL;
+ 
+    module->size = create_info->codeSize;
++   module->packed_size = 0;
+    memcpy(module->data, create_info->pCode, module->size);
+ 
+    vk_shader_module_hash(create_info, module->hash);
+@@ -63,6 +65,32 @@ vk_common_CreateShaderModule(VkDevice _device,
+     assert(pCreateInfo->sType == VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO);
+     assert(pCreateInfo->flags == 0);
+ 
++    /* nps5 gta-mem2: KK_SPIRV_COMPRESS=1 keeps the copy packed (vk_spirv_pack.h). */
++    if (vk_spirv_pack_enabled() && pCreateInfo->codeSize >= VK_SPIRV_PACK_MIN_BYTES) {
++       void *packed = malloc(pCreateInfo->codeSize);
++       const size_t n = packed ? vk_spirv_pack(pCreateInfo->pCode, pCreateInfo->codeSize,
++                                               packed, pCreateInfo->codeSize)
++                               : 0;
++       if (n != 0) {
++          module = vk_alloc2(&device->alloc, pAllocator, sizeof(*module) + n, 8,
++                             VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
++          if (module == NULL) {
++             free(packed);
++             return VK_ERROR_OUT_OF_HOST_MEMORY;
++          }
++          vk_object_base_init(device, &module->base, VK_OBJECT_TYPE_SHADER_MODULE);
++          module->nir = NULL;
++          module->size = pCreateInfo->codeSize;
++          module->packed_size = n;
++          memcpy(module->data, packed, n);
++          vk_shader_module_hash(pCreateInfo, module->hash);
++          free(packed);
++          *pShaderModule = vk_shader_module_to_handle(module);
++          return VK_SUCCESS;
++       }
++       free(packed);
++    }
++
+     module = vk_alloc2(&device->alloc, pAllocator,
+                        sizeof(*module) + pCreateInfo->codeSize, 8,
+                        VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
+@@ -127,5 +155,19 @@ vk_shader_module_spirv_version(const struct vk_shader_module *mod)
+    if (mod->nir != NULL)
+       return 0;
+ 
+-   return vk_spirv_version((uint32_t *)mod->data, mod->size);
++   void *tmp = NULL;
++   const uint32_t *words = vk_shader_module_spirv(mod, &tmp);
++   const uint32_t version = words ? vk_spirv_version(words, mod->size) : 0;
++   free(tmp);
++   return version;
++}
++
++const uint32_t *
++vk_shader_module_spirv(const struct vk_shader_module *mod, void **tmp)
++{
++   *tmp = NULL;
++   if (mod->packed_size == 0)
++      return (const uint32_t *)mod->data;
++   *tmp = vk_spirv_unpack(mod->data, mod->packed_size, mod->size);
++   return (const uint32_t *)*tmp;
+ }
+diff --git a/src/vulkan/runtime/vk_shader_module.h b/src/vulkan/runtime/vk_shader_module.h
+index b85281a..6d87aba 100644
+--- a/src/vulkan/runtime/vk_shader_module.h
++++ b/src/vulkan/runtime/vk_shader_module.h
+@@ -43,6 +43,10 @@ struct vk_shader_module {
+    struct nir_shader *nir;
+    blake3_hash hash;
+    uint32_t size;
++   /* nps5 gta-mem2 (KK_SPIRV_COMPRESS, vk_spirv_pack.h): non-zero = data holds
++    * packed_size LZFSE bytes of the `size`-byte SPIR-V; read it through
++    * vk_shader_module_spirv(). */
++   uint32_t packed_size;
+    char data[0];
+ };
+ 
+@@ -60,6 +64,12 @@ void vk_shader_module_hash(const VkShaderModuleCreateInfo *create_info,
+ 
+ uint32_t vk_shader_module_spirv_version(const struct vk_shader_module *mod);
+ 
++/* nps5 gta-mem2: the module's SPIR-V words (size bytes). A packed module is
++ * unpacked into *tmp (free() it after the last use; NULL otherwise). NULL on
++ * an unpack failure. */
++const uint32_t *vk_shader_module_spirv(const struct vk_shader_module *mod,
++                                       void **tmp);
++
+ /* this should only be used for stack-allocated, temporary objects */
+ #define vk_shader_module_handle_from_nir(_nir) \
+    ((VkShaderModule)(uintptr_t)&(struct vk_shader_module) { \
+diff --git a/src/vulkan/runtime/vk_spirv_pack.h b/src/vulkan/runtime/vk_spirv_pack.h
+new file mode 100644
+index 0000000..eb4f08f
+--- /dev/null
++++ b/src/vulkan/runtime/vk_spirv_pack.h
+@@ -0,0 +1,95 @@
++/*
++ * nps5 gta-mem2 (memwall L8, KK side): KK_SPIRV_COMPRESS=1 (default off).
++ *
++ * vk_common_CreateShaderModule copies every module's SPIR-V and keeps it for
++ * the module's life (PPSA38500: 467 MB in 1651 modules). Kyty keeps its
++ * modules so later pipelines can use them; the copy is read only when a
++ * pipeline stage misses the cache (spirv_to_nir) . With the switch on, the copy
++ * is kept LZFSE-packed and unpacked into a temporary buffer for that read.
++ * The module hash is still computed from the raw code, so pipeline-cache keys
++ * do not change.
++ *
++ * Header only; vk_spirv_pack_test (GPU-free). Apple only (libcompression);
++ * elsewhere the switch is a no-op.
++ */
++#ifndef VK_SPIRV_PACK_H
++#define VK_SPIRV_PACK_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++
++#ifdef __APPLE__
++#include <compression.h>
++#endif
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/* Modules smaller than this stay raw (packing overhead, no gain). */
++#define VK_SPIRV_PACK_MIN_BYTES 4096u
++
++/* "1" (any non-zero number) = on; unset, empty or "0" = off. */
++static inline bool
++vk_spirv_pack_enabled_from(const char *text)
++{
++   return text != NULL && *text != '\0' && strtoul(text, NULL, 10) != 0;
++}
++
++static inline bool
++vk_spirv_pack_enabled(void)
++{
++   static int v = -1;
++   if (v < 0)
++      v = vk_spirv_pack_enabled_from(getenv("KK_SPIRV_COMPRESS"));
++   return v;
++}
++
++/* Packs `size` bytes into `dst` (capacity `cap`). Returns the packed size, or
++ * 0 when the input is too small, packing is unavailable, or it would keep
++ * more than 3/4 of the bytes (then the raw copy is kept). */
++static inline size_t
++vk_spirv_pack(const void *src, size_t size, void *dst, size_t cap)
++{
++#ifdef __APPLE__
++   if (size < VK_SPIRV_PACK_MIN_BYTES || cap == 0)
++      return 0;
++   const size_t n = compression_encode_buffer((uint8_t *)dst, cap, (const uint8_t *)src,
++                                              size, NULL, COMPRESSION_LZFSE);
++   return n != 0 && n <= size / 4u * 3u ? n : 0;
++#else
++   (void)src; (void)size; (void)dst; (void)cap;
++   return 0;
++#endif
++}
++
++/* Unpacks into a new malloc'd buffer of exactly `raw_size` bytes (free()
++ * it); NULL on failure or a size mismatch. */
++static inline void *
++vk_spirv_unpack(const void *packed, size_t packed_size, size_t raw_size)
++{
++#ifdef __APPLE__
++   /* One spare byte: a stream longer than raw_size fills it and is refused. */
++   void *out = malloc(raw_size + 1);
++   if (out == NULL)
++      return NULL;
++   const size_t n = compression_decode_buffer((uint8_t *)out, raw_size + 1, (const uint8_t *)packed,
++                                              packed_size, NULL, COMPRESSION_LZFSE);
++   if (n != raw_size) {
++      free(out);
++      return NULL;
++   }
++   return out;
++#else
++   (void)packed; (void)packed_size; (void)raw_size;
++   return NULL;
++#endif
++}
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* VK_SPIRV_PACK_H */
+-- 
+2.56.0
+

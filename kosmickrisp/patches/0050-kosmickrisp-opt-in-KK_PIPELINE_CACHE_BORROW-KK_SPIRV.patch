@@ -1,0 +1,656 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computerguy526 <355510486+computerguy526@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 15:41:00 +0000
+Subject: [PATCH] kosmickrisp: opt-in KK_PIPELINE_CACHE_BORROW +
+ KK_SPIRV_COMPRESS=2 spill (nps5 shmem16)
+
+KK_PIPELINE_CACHE_BORROW=<hex addr>:<hex size> (set by Kyty
+KYTY_DRIVER_CACHE_PERSIST_MAP=1 for the read-only file mapping it never
+unmaps): the cache import keeps raw objects inside that range as pointers
+(no copy) and kk_msl_deserialize keeps the packed MSL of shaders loaded
+from it in place (U11: 709 MB of KK_MSL_COMPRESS blobs on the heap ->
+clean file pages). Serialized bytes are unchanged.
+
+KK_SPIRV_COMPRESS=2: packed module SPIR-V goes to one unlinked spill file
+per process; read back (pread + unpack, timed in [kk-spirv] lines) only on a
+pipeline-stage cache miss. The module hash still comes from the raw code.
+
+Both default off; codegen unchanged. Test: kk_cache_borrow_test (GPU-free).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit c6c04e050b28f765d808c0658aee14ab9dab0bc8)
+---
+ src/kosmickrisp/vulkan/kk_shader.c            |  29 ++++-
+ src/kosmickrisp/vulkan/kk_shader.h            |   3 +
+ src/kosmickrisp/vulkan/meson.build            |   7 ++
+ .../vulkan/tests/kk_cache_borrow_test.c       |  92 ++++++++++++++++
+ src/vulkan/runtime/vk_cache_borrow.h          |  61 ++++++++++
+ src/vulkan/runtime/vk_pipeline_cache.c        |  74 ++++++++++++-
+ src/vulkan/runtime/vk_pipeline_cache.h        |   4 +
+ src/vulkan/runtime/vk_shader_module.c         | 104 +++++++++++++++++-
+ src/vulkan/runtime/vk_shader_module.h         |   4 +
+ src/vulkan/runtime/vk_spirv_pack.h            |  53 +++++++++
+ 10 files changed, 421 insertions(+), 10 deletions(-)
+ create mode 100644 src/kosmickrisp/vulkan/tests/kk_cache_borrow_test.c
+ create mode 100644 src/vulkan/runtime/vk_cache_borrow.h
+
+diff --git a/src/kosmickrisp/vulkan/kk_shader.c b/src/kosmickrisp/vulkan/kk_shader.c
+index ef7a5d5..d1a35a6 100644
+--- a/src/kosmickrisp/vulkan/kk_shader.c
++++ b/src/kosmickrisp/vulkan/kk_shader.c
+@@ -34,6 +34,7 @@ static void nps5_kk_note_loop_key(const struct kk_shader_info *info, const char
+ #include "vk_graphics_state.h"
+ #include "vk_nir_convert_ycbcr.h"
+ #include "vk_pipeline.h"
++#include "vk_pipeline_cache.h"
+ 
+ #include <compression.h>
+ #include <pthread.h>
+@@ -54,6 +55,7 @@ static void nps5_kk_note_loop_key(const struct kk_shader_info *info, const char
+ #define KK_MSL_Z_FLAG 0x80000000u
+ 
+ static atomic_llong kk_msl_live_raw, kk_msl_live_z, kk_msl_live_z_raw;
++static atomic_llong kk_msl_live_borrowed; /* nps5 shmem16: packed bytes left in the cache file */
+ static atomic_uint kk_msl_events;
+ 
+ static bool
+@@ -72,12 +74,13 @@ kk_msl_stats_print(void)
+ {
+    fprintf(stderr,
+            "[kk-msl] live raw %lld B (%.1f MiB), compressed %lld B (%.1f MiB, "
+-           "raw-equivalent %.1f MiB)\n",
++           "raw-equivalent %.1f MiB), borrowed in place %.1f MiB\n",
+            (long long)atomic_load(&kk_msl_live_raw),
+            atomic_load(&kk_msl_live_raw) / 1048576.0,
+            (long long)atomic_load(&kk_msl_live_z),
+            atomic_load(&kk_msl_live_z) / 1048576.0,
+-           atomic_load(&kk_msl_live_z_raw) / 1048576.0);
++           atomic_load(&kk_msl_live_z_raw) / 1048576.0,
++           atomic_load(&kk_msl_live_borrowed) / 1048576.0);
+ }
+ 
+ static void
+@@ -155,9 +158,13 @@ static void
+ kk_msl_release(struct msl_compile_data *d, struct kk_msl_z *z)
+ {
+    kk_msl_account_raw(d->code, -1);
+-   if (z->data)
+-      kk_msl_stats_event(0, -(long long)z->len, -(long long)z->raw_len);
+-   free(z->data);
++   if (z->data && z->borrowed) {
++      atomic_fetch_add(&kk_msl_live_borrowed, -(long long)z->len);
++   } else {
++      if (z->data)
++         kk_msl_stats_event(0, -(long long)z->len, -(long long)z->raw_len);
++      free(z->data);
++   }
+    memset(z, 0, sizeof(*z));
+    ralloc_free(d->code);
+    d->code = NULL;
+@@ -2762,7 +2769,17 @@ kk_msl_deserialize(struct blob_reader *blob, struct msl_compile_data *data,
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+    blob_copy_bytes(blob, (void *)data->entrypoint_name, entrypoint_length);
+ 
+-   if (packed) {
++   if (packed && z_length != 0 && blob->current + z_length <= blob->end &&
++       vk_pipeline_cache_data_is_persistent(blob->current, z_length)) {
++      /* nps5 shmem16: the packed text stays in the borrowed cache data. */
++      z->data = (void *)blob->current;
++      z->len = z_length;
++      z->raw_len = code_length;
++      z->borrowed = true;
++      blob_skip_bytes(blob, z_length);
++      atomic_fetch_add(&kk_msl_live_borrowed, z_length);
++      kk_msl_stats_event(0, 0, 0); /* periodic KK_MSL_STATS line */
++   } else if (packed) {
+       z->data = malloc(z_length);
+       if (z->data == NULL)
+          return VK_ERROR_OUT_OF_HOST_MEMORY;
+diff --git a/src/kosmickrisp/vulkan/kk_shader.h b/src/kosmickrisp/vulkan/kk_shader.h
+index d2fd742..26c48d9 100644
+--- a/src/kosmickrisp/vulkan/kk_shader.h
++++ b/src/kosmickrisp/vulkan/kk_shader.h
+@@ -157,6 +157,9 @@ struct kk_msl_z {
+    void *data;
+    uint32_t len;
+    uint32_t raw_len; /* strlen(code) + 1 */
++   /* nps5 shmem16 (KK_PIPELINE_CACHE_BORROW): data points into the borrowed
++    * pipeline cache data (read-only file pages), not to a heap copy. */
++   bool borrowed;
+ };
+ 
+ /* nps5 oskey (KK_MSL_CANON_KEY): per stage, the 16-hex BLAKE3 key of the MSL
+diff --git a/src/kosmickrisp/vulkan/meson.build b/src/kosmickrisp/vulkan/meson.build
+index 219b43b..0b9edd3 100644
+--- a/src/kosmickrisp/vulkan/meson.build
++++ b/src/kosmickrisp/vulkan/meson.build
+@@ -238,4 +238,11 @@ if with_tests
+                link_args : ['-lcompression'], build_by_default : false),
+     suite : ['kosmickrisp'],
+   )
++  # nps5 shmem16: KK_PIPELINE_CACHE_BORROW range + KK_SPIRV_COMPRESS=2 spill helpers
++  test(
++    'kk_cache_borrow_test',
++    executable('kk_cache_borrow_test', files('tests/kk_cache_borrow_test.c'),
++               link_args : ['-lcompression'], build_by_default : false),
++    suite : ['kosmickrisp'],
++  )
+ endif
+diff --git a/src/kosmickrisp/vulkan/tests/kk_cache_borrow_test.c b/src/kosmickrisp/vulkan/tests/kk_cache_borrow_test.c
+new file mode 100644
+index 0000000..fad7677
+--- /dev/null
++++ b/src/kosmickrisp/vulkan/tests/kk_cache_borrow_test.c
+@@ -0,0 +1,92 @@
++/* nps5 shmem16: GPU-free test of KK_PIPELINE_CACHE_BORROW range parsing
++ * (src/vulkan/runtime/vk_cache_borrow.h) and of the KK_SPIRV_COMPRESS=2 spill
++ * file helpers (src/vulkan/runtime/vk_spirv_pack.h). Synthetic data only. */
++#include "../../../vulkan/runtime/vk_cache_borrow.h"
++#include "../../../vulkan/runtime/vk_spirv_pack.h"
++
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
++
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("kk_cache_borrow_test: failed: %s\n", what); failures++; } } while (0)
++
++int
++main(void)
++{
++   uintptr_t b = 0;
++   size_t n = 0;
++   EXPECT(!vk_cache_borrow_parse(NULL, &b, &n), "unset is off");
++   EXPECT(!vk_cache_borrow_parse("", &b, &n), "empty is off");
++   EXPECT(!vk_cache_borrow_parse("1000", &b, &n), "no size is refused");
++   EXPECT(!vk_cache_borrow_parse("0:100", &b, &n), "zero base is refused");
++   EXPECT(!vk_cache_borrow_parse("1000:0", &b, &n), "zero size is refused");
++   EXPECT(!vk_cache_borrow_parse("1000:100x", &b, &n), "trailing junk is refused");
++   EXPECT(!vk_cache_borrow_parse("ffffffffffffff00:1000", &b, &n), "wrapping range is refused");
++   EXPECT(vk_cache_borrow_parse("0x10000:0x2000", &b, &n) && b == 0x10000 && n == 0x2000,
++          "hex with 0x");
++   EXPECT(vk_cache_borrow_parse("10000:2000", &b, &n) && b == 0x10000 && n == 0x2000,
++          "hex without 0x");
++
++   static char region[4096];
++   const uintptr_t base = (uintptr_t)region;
++   EXPECT(vk_cache_borrow_contains(base, sizeof(region), region, sizeof(region)), "whole range");
++   EXPECT(vk_cache_borrow_contains(base, sizeof(region), region + 100, 50), "inner slice");
++   EXPECT(!vk_cache_borrow_contains(base, sizeof(region), region + 4000, 200), "runs past the end");
++   EXPECT(!vk_cache_borrow_contains(base + 1, sizeof(region) - 1, region, 10), "starts before");
++   EXPECT(!vk_cache_borrow_contains(base, 0, region, 1), "empty range holds nothing");
++   static char other[64];
++   EXPECT(!vk_cache_borrow_contains(base, sizeof(region), other, 8) ||
++             ((uintptr_t)other >= base && (uintptr_t)other + 8 <= base + sizeof(region)),
++          "unrelated buffer");
++
++   /* KK_SPIRV_COMPRESS mode words. */
++   EXPECT(vk_spirv_pack_enabled_from("2") && vk_spirv_spill_from("2"), "2 = pack + spill");
++   EXPECT(vk_spirv_pack_enabled_from("1") && !vk_spirv_spill_from("1"), "1 = pack only");
++   EXPECT(!vk_spirv_spill_from(NULL) && !vk_spirv_spill_from("") && !vk_spirv_spill_from("0"),
++          "spill default off");
++
++   /* Spill file round trip: two writers' blocks never overlap, reads are exact. */
++   char path[] = "/tmp/kk_cache_borrow_test-XXXXXX";
++   const int fd = mkstemp(path);
++   EXPECT(fd >= 0, "temp file");
++   if (fd >= 0) {
++      unlink(path);
++      uint64_t tail = 0;
++      char a[5000], c[300];
++      for (unsigned i = 0; i < sizeof(a); i++) a[i] = (char)(i * 7);
++      for (unsigned i = 0; i < sizeof(c); i++) c[i] = (char)(255 - i);
++      const int64_t oa = vk_spirv_spill_write(fd, &tail, a, sizeof(a));
++      const int64_t oc = vk_spirv_spill_write(fd, &tail, c, sizeof(c));
++      EXPECT(oa == 0 && oc == (int64_t)sizeof(a) && tail == sizeof(a) + sizeof(c), "offsets append");
++      char *ra = vk_spirv_spill_read(fd, (uint64_t)oa, sizeof(a));
++      char *rc = vk_spirv_spill_read(fd, (uint64_t)oc, sizeof(c));
++      EXPECT(ra && memcmp(ra, a, sizeof(a)) == 0, "first block reads back");
++      EXPECT(rc && memcmp(rc, c, sizeof(c)) == 0, "second block reads back");
++      free(ra);
++      free(rc);
++      EXPECT(vk_spirv_spill_read(fd, tail, 16) == NULL, "read past the end is refused");
++      EXPECT(vk_spirv_spill_write(-1, &tail, a, 4) == -1, "no file = no spill");
++
++      /* Packed SPIR-V-shaped words survive spill + unpack. */
++      enum { N = 16 * 1024 };
++      static uint32_t words[N];
++      words[0] = 0x07230203u;
++      for (unsigned i = 1; i < N; i++) words[i] = (i % 4 == 0) ? ((4u << 16) | 0x81u) : (i & 63);
++      static uint8_t packed[sizeof(words)];
++      const size_t pn = vk_spirv_pack(words, sizeof(words), packed, sizeof(packed));
++      EXPECT(pn != 0, "words pack");
++      if (pn) {
++         const int64_t o = vk_spirv_spill_write(fd, &tail, packed, pn);
++         void *back = vk_spirv_spill_read(fd, (uint64_t)o, pn);
++         void *raw = back ? vk_spirv_unpack(back, pn, sizeof(words)) : NULL;
++         EXPECT(raw && memcmp(raw, words, sizeof(words)) == 0, "spilled module round trip");
++         free(back);
++         free(raw);
++      }
++      close(fd);
++   }
++
++   if (failures == 0) printf("kk_cache_borrow_test: ok (0 failures)\n");
++   return failures != 0;
++}
+diff --git a/src/vulkan/runtime/vk_cache_borrow.h b/src/vulkan/runtime/vk_cache_borrow.h
+new file mode 100644
+index 0000000..2138f91
+--- /dev/null
++++ b/src/vulkan/runtime/vk_cache_borrow.h
+@@ -0,0 +1,61 @@
++/*
++ * nps5 shmem16: KK_PIPELINE_CACHE_BORROW=<hex address>:<hex size> (default unset = off).
++ *
++ * The application (Kyty, KYTY_DRIVER_CACHE_PERSIST_MAP=1) promises that the
++ * named byte range holds the pipeline cache initial data, read-only, for the
++ * rest of the process (a file mapping it never unmaps). Then the pipeline
++ * cache import does not copy the objects that lie inside the range (raw data
++ * objects point into it) and KosmicKrisp keeps the packed MSL of a shader
++ * deserialized from it as a pointer into the range instead of a heap copy.
++ * Clean file pages are not part of the process footprint and the kernel can
++ * drop them; they are read again from the file only for a pipeline cache
++ * save (serialize) or a rebuild of the Metal pipeline.
++ *
++ * Header only, pure; kk_cache_borrow_test (GPU-free).
++ */
++#ifndef VK_CACHE_BORROW_H
++#define VK_CACHE_BORROW_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/* "<hex>:<hex>" (0x prefixes allowed), both non-zero, no wrap. */
++static inline bool
++vk_cache_borrow_parse(const char *text, uintptr_t *base, size_t *size)
++{
++   if (text == NULL || *text == '\0')
++      return false;
++   char *end = NULL;
++   const unsigned long long b = strtoull(text, &end, 16);
++   if (end == text || *end != ':')
++      return false;
++   const char *s = end + 1;
++   const unsigned long long n = strtoull(s, &end, 16);
++   if (end == s || *end != '\0' || b == 0 || n == 0 || b + n < b)
++      return false;
++   *base = (uintptr_t)b;
++   *size = (size_t)n;
++   return true;
++}
++
++/* [p, p + n) lies inside [base, base + size). */
++static inline bool
++vk_cache_borrow_contains(uintptr_t base, size_t size, const void *p, size_t n)
++{
++   const uintptr_t a = (uintptr_t)p;
++   if (size == 0 || a < base || a + n < a)
++      return false;
++   return a + n <= base + size;
++}
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* VK_CACHE_BORROW_H */
+diff --git a/src/vulkan/runtime/vk_pipeline_cache.c b/src/vulkan/runtime/vk_pipeline_cache.c
+index 225ba3a..e1c7c2c 100644
+--- a/src/vulkan/runtime/vk_pipeline_cache.c
++++ b/src/vulkan/runtime/vk_pipeline_cache.c
+@@ -33,6 +33,9 @@
+ 
+ #include "util/blob.h"
+ #include "util/u_debug.h"
++#include "vk_cache_borrow.h"
++
++#include <stdio.h>
+ #include "util/disk_cache.h"
+ #include "util/hash_table.h"
+ #include "util/set.h"
+@@ -62,6 +65,69 @@ vk_raw_data_cache_object_serialize(struct vk_pipeline_cache_object *object,
+    return true;
+ }
+ 
++/* nps5 shmem16: KK_PIPELINE_CACHE_BORROW (vk_cache_borrow.h). The range is
++ * read again at every cache load (the application sets it right before it
++ * creates the cache) and is never shrunk: the application never unmaps it. */
++static uintptr_t vk_borrow_base;
++static size_t vk_borrow_size;
++static uint64_t vk_borrow_objects, vk_borrow_bytes;
++
++static void
++vk_pipeline_cache_borrow_refresh(const void *data, size_t size)
++{
++   uintptr_t base;
++   size_t n;
++   if (!vk_cache_borrow_parse(getenv("KK_PIPELINE_CACHE_BORROW"), &base, &n))
++      return;
++   if (!vk_cache_borrow_contains(base, n, data, size))
++      return; /* this load is not the promised data */
++   __atomic_store_n(&vk_borrow_size, 0, __ATOMIC_RELEASE);
++   __atomic_store_n(&vk_borrow_base, base, __ATOMIC_RELEASE);
++   __atomic_store_n(&vk_borrow_size, n, __ATOMIC_RELEASE);
++   fprintf(stderr, "[kk-borrow] pipeline cache data borrowed in place: %zu bytes at %p\n",
++           n, (void *)base);
++}
++
++bool
++vk_pipeline_cache_data_is_persistent(const void *data, size_t size)
++{
++   const size_t n = __atomic_load_n(&vk_borrow_size, __ATOMIC_ACQUIRE);
++   if (n == 0)
++      return false;
++   return vk_cache_borrow_contains(__atomic_load_n(&vk_borrow_base, __ATOMIC_ACQUIRE), n, data,
++                                   size);
++}
++
++/* A raw data object whose bytes stay where they are (inside the borrowed
++ * range): only the object and its key are allocated. */
++static struct vk_raw_data_cache_object *
++vk_raw_data_cache_object_create_borrowed(struct vk_device *device,
++                                         const void *key_data, size_t key_size,
++                                         const void *data, size_t data_size)
++{
++   VK_MULTIALLOC(ma);
++   VK_MULTIALLOC_DECL(&ma, struct vk_raw_data_cache_object, data_obj, 1);
++   VK_MULTIALLOC_DECL_SIZE(&ma, char, obj_key_data, key_size);
++
++   if (!vk_multialloc_alloc(&ma, &device->alloc,
++                            VK_SYSTEM_ALLOCATION_SCOPE_DEVICE))
++      return NULL;
++
++   vk_pipeline_cache_object_init(device, &data_obj->base,
++                                 &vk_raw_data_cache_object_ops,
++                                 obj_key_data, key_size);
++   data_obj->data = data;
++   data_obj->data_size = data_size;
++   memcpy(obj_key_data, key_data, key_size);
++
++   const uint64_t k = __atomic_add_fetch(&vk_borrow_objects, 1, __ATOMIC_RELAXED);
++   const uint64_t b = __atomic_add_fetch(&vk_borrow_bytes, data_size, __ATOMIC_RELAXED);
++   if (getenv("KK_MSL_STATS") && (k % 4096) == 0)
++      fprintf(stderr, "[kk-borrow] %llu cache objects borrowed (%.1f MiB not copied)\n",
++              (unsigned long long)k, b / 1048576.0);
++   return data_obj;
++}
++
+ static struct vk_pipeline_cache_object *
+ vk_raw_data_cache_object_deserialize(struct vk_pipeline_cache *cache,
+                                      const void *key_data,
+@@ -78,8 +144,11 @@ vk_raw_data_cache_object_deserialize(struct vk_pipeline_cache *cache,
+    const void *data = blob_read_bytes(blob, data_size);
+ 
+    struct vk_raw_data_cache_object *data_obj =
+-      vk_raw_data_cache_object_create(cache->base.device, key_data, key_size,
+-                                      data, data_size);
++      vk_pipeline_cache_data_is_persistent(data, data_size)
++         ? vk_raw_data_cache_object_create_borrowed(cache->base.device, key_data, key_size,
++                                                    data, data_size)
++         : vk_raw_data_cache_object_create(cache->base.device, key_data, key_size,
++                                           data, data_size);
+ 
+    return data_obj ? &data_obj->base : NULL;
+ }
+@@ -579,6 +648,7 @@ vk_pipeline_cache_load(struct vk_pipeline_cache *cache,
+ {
+    struct blob_reader blob;
+    blob_reader_init(&blob, data, size);
++   vk_pipeline_cache_borrow_refresh(data, size); /* nps5 shmem16 */
+ 
+    struct vk_pipeline_cache_header header;
+    blob_copy_bytes(&blob, &header, sizeof(header));
+diff --git a/src/vulkan/runtime/vk_pipeline_cache.h b/src/vulkan/runtime/vk_pipeline_cache.h
+index 05f778b..f3978f8 100644
+--- a/src/vulkan/runtime/vk_pipeline_cache.h
++++ b/src/vulkan/runtime/vk_pipeline_cache.h
+@@ -304,6 +304,10 @@ struct vk_raw_data_cache_object {
+    size_t data_size;
+ };
+ 
++/* nps5 shmem16 (KK_PIPELINE_CACHE_BORROW, vk_cache_borrow.h): whether these
++ * bytes lie in the range the application keeps for the life of the process. */
++bool vk_pipeline_cache_data_is_persistent(const void *data, size_t size);
++
+ struct vk_raw_data_cache_object *
+ vk_raw_data_cache_object_create(struct vk_device *device,
+                                 const void *key_data, size_t key_size,
+diff --git a/src/vulkan/runtime/vk_shader_module.c b/src/vulkan/runtime/vk_shader_module.c
+index ab61d31..7b874f2 100644
+--- a/src/vulkan/runtime/vk_shader_module.c
++++ b/src/vulkan/runtime/vk_shader_module.c
+@@ -32,6 +32,77 @@
+ #include "vk_util.h"
+ #include "vk_spirv_pack.h"
+ 
++#include <fcntl.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <time.h>
++#include <unistd.h>
++
++/* nps5 shmem16: KK_SPIRV_COMPRESS=2 spill file (vk_spirv_pack.h). One
++ * unlinked file per process in $TMPDIR, append-only, never truncated; it goes
++ * away with the process. Stats with KK_MSL_STATS (stderr, every 512 modules). */
++static int vk_spirv_spill_fd_value = -1;
++static uint64_t vk_spirv_spill_tail;
++static unsigned vk_spirv_spill_reads;
++static pthread_once_t vk_spirv_spill_once = PTHREAD_ONCE_INIT;
++
++static void
++vk_spirv_spill_open(void)
++{
++   const char *dir = getenv("TMPDIR");
++   char path[1024];
++   snprintf(path, sizeof(path), "%s/kk-spirv-spill-%d-XXXXXX", dir && *dir ? dir : "/tmp",
++            (int)getpid());
++   const int fd = mkstemp(path);
++   if (fd >= 0) {
++      unlink(path); /* the open descriptor keeps it; nothing is left behind */
++      fprintf(stderr, "[kk-spirv] spill file open (KK_SPIRV_COMPRESS=2)\n");
++   }
++   vk_spirv_spill_fd_value = fd;
++}
++
++static bool
++vk_spirv_spill_on(void)
++{
++   static int v = -1;
++   if (v < 0)
++      v = vk_spirv_spill_from(getenv("KK_SPIRV_COMPRESS"));
++   return v;
++}
++
++static int
++vk_spirv_spill_fd(void)
++{
++   pthread_once(&vk_spirv_spill_once, vk_spirv_spill_open);
++   return vk_spirv_spill_fd_value;
++}
++
++static int64_t
++vk_spirv_spill_put(const void *packed, size_t n)
++{
++   return vk_spirv_spill_write(vk_spirv_spill_fd(), &vk_spirv_spill_tail, packed, n);
++}
++
++static void
++vk_spirv_stats(uint64_t raw, uint64_t packed, bool spilled)
++{
++   static int on = -1;
++   static uint64_t raw_total, packed_total, spilled_total;
++   static unsigned count;
++   if (on < 0)
++      on = getenv("KK_MSL_STATS") != NULL;
++   __atomic_fetch_add(&raw_total, raw, __ATOMIC_RELAXED);
++   __atomic_fetch_add(&packed_total, packed, __ATOMIC_RELAXED);
++   if (spilled)
++      __atomic_fetch_add(&spilled_total, packed, __ATOMIC_RELAXED);
++   if (on && (__atomic_fetch_add(&count, 1u, __ATOMIC_RELAXED) % 512u) == 511u)
++      fprintf(stderr,
++              "[kk-spirv] packed modules %u: raw %.1f MiB -> packed %.1f MiB (spilled %.1f MiB, "
++              "spill reads %u)\n",
++              count, raw_total / 1048576.0, packed_total / 1048576.0,
++              spilled_total / 1048576.0, __atomic_load_n(&vk_spirv_spill_reads, __ATOMIC_RELAXED));
++}
++
+ void vk_shader_module_init(struct vk_device *device,
+                            struct vk_shader_module *module,
+                            const VkShaderModuleCreateInfo *create_info)
+@@ -42,6 +113,8 @@ void vk_shader_module_init(struct vk_device *device,
+ 
+    module->size = create_info->codeSize;
+    module->packed_size = 0;
++   module->spilled = 0;
++   module->spill_off = 0;
+    memcpy(module->data, create_info->pCode, module->size);
+ 
+    vk_shader_module_hash(create_info, module->hash);
+@@ -72,7 +145,10 @@ vk_common_CreateShaderModule(VkDevice _device,
+                                                packed, pCreateInfo->codeSize)
+                                : 0;
+        if (n != 0) {
+-          module = vk_alloc2(&device->alloc, pAllocator, sizeof(*module) + n, 8,
++          /* nps5 shmem16: KK_SPIRV_COMPRESS=2 spills the packed bytes to a file. */
++          const int64_t off = vk_spirv_spill_on() ? vk_spirv_spill_put(packed, n) : -1;
++          module = vk_alloc2(&device->alloc, pAllocator,
++                             sizeof(*module) + (off >= 0 ? 0 : n), 8,
+                              VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
+           if (module == NULL) {
+              free(packed);
+@@ -82,7 +158,11 @@ vk_common_CreateShaderModule(VkDevice _device,
+           module->nir = NULL;
+           module->size = pCreateInfo->codeSize;
+           module->packed_size = n;
+-          memcpy(module->data, packed, n);
++          module->spilled = off >= 0;
++          module->spill_off = off >= 0 ? (uint64_t)off : 0;
++          if (off < 0)
++             memcpy(module->data, packed, n);
++          vk_spirv_stats(pCreateInfo->codeSize, n, off >= 0);
+           vk_shader_module_hash(pCreateInfo, module->hash);
+           free(packed);
+           *pShaderModule = vk_shader_module_to_handle(module);
+@@ -168,6 +248,26 @@ vk_shader_module_spirv(const struct vk_shader_module *mod, void **tmp)
+    *tmp = NULL;
+    if (mod->packed_size == 0)
+       return (const uint32_t *)mod->data;
++   if (mod->spilled) {
++      struct timespec t0, t1;
++      clock_gettime(CLOCK_MONOTONIC, &t0);
++      void *packed = vk_spirv_spill_read(vk_spirv_spill_fd(), mod->spill_off, mod->packed_size);
++      if (packed == NULL) {
++         fprintf(stderr, "[kk-spirv] spill read FAILED (%u B at %llu)\n", mod->packed_size,
++                 (unsigned long long)mod->spill_off);
++         return NULL;
++      }
++      *tmp = vk_spirv_unpack(packed, mod->packed_size, mod->size);
++      free(packed);
++      clock_gettime(CLOCK_MONOTONIC, &t1);
++      const unsigned k = __atomic_add_fetch(&vk_spirv_spill_reads, 1u, __ATOMIC_RELAXED);
++      if (k <= 16u || (k % 64u) == 0u)
++         fprintf(stderr, "[kk-spirv] spill read %u: %u B packed -> %u B in %.3f ms%s\n", k,
++                 mod->packed_size, mod->size,
++                 (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6,
++                 *tmp ? "" : " (unpack FAILED)");
++      return (const uint32_t *)*tmp;
++   }
+    *tmp = vk_spirv_unpack(mod->data, mod->packed_size, mod->size);
+    return (const uint32_t *)*tmp;
+ }
+diff --git a/src/vulkan/runtime/vk_shader_module.h b/src/vulkan/runtime/vk_shader_module.h
+index 6d87aba..3dad6b8 100644
+--- a/src/vulkan/runtime/vk_shader_module.h
++++ b/src/vulkan/runtime/vk_shader_module.h
+@@ -47,6 +47,10 @@ struct vk_shader_module {
+     * packed_size LZFSE bytes of the `size`-byte SPIR-V; read it through
+     * vk_shader_module_spirv(). */
+    uint32_t packed_size;
++   /* nps5 shmem16 (KK_SPIRV_COMPRESS=2): non-zero = the packed bytes are not in
++    * data but in the process spill file at spill_off. */
++   uint32_t spilled;
++   uint64_t spill_off;
+    char data[0];
+ };
+ 
+diff --git a/src/vulkan/runtime/vk_spirv_pack.h b/src/vulkan/runtime/vk_spirv_pack.h
+index eb4f08f..19445cc 100644
+--- a/src/vulkan/runtime/vk_spirv_pack.h
++++ b/src/vulkan/runtime/vk_spirv_pack.h
+@@ -23,6 +23,7 @@
+ #ifdef __APPLE__
+ #include <compression.h>
+ #endif
++#include <unistd.h>
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -88,6 +89,58 @@ vk_spirv_unpack(const void *packed, size_t packed_size, size_t raw_size)
+ #endif
+ }
+ 
++
++/* nps5 shmem16: KK_SPIRV_COMPRESS=2 = packed and SPILLED. The packed bytes are
++ * written to one unlinked temporary file per process instead of the heap; the
++ * module keeps only {offset, packed size}. File pages belong to the kernel's
++ * file cache, not to the process footprint, and are reclaimable. The bytes
++ * are read back (pread + unpack) only on a pipeline-stage cache miss. */
++static inline bool
++vk_spirv_spill_from(const char *text)
++{
++   return text != NULL && *text != '\0' && strtoul(text, NULL, 10) == 2;
++}
++
++/* Writes n bytes at *tail (advanced atomically, so concurrent writers never
++ * overlap). Returns the offset, or -1 on a short write. */
++static inline int64_t
++vk_spirv_spill_write(int fd, uint64_t *tail, const void *buf, size_t n)
++{
++   if (fd < 0 || n == 0)
++      return -1;
++   const uint64_t off = __atomic_fetch_add(tail, (uint64_t)n, __ATOMIC_RELAXED);
++   size_t done = 0;
++   while (done < n) {
++      const ssize_t w = pwrite(fd, (const char *)buf + done, n - done, (off_t)(off + done));
++      if (w <= 0)
++         return -1;
++      done += (size_t)w;
++   }
++   return (int64_t)off;
++}
++
++/* Reads n bytes at off into a new malloc'd buffer (free() it); NULL on a
++ * short read. */
++static inline void *
++vk_spirv_spill_read(int fd, uint64_t off, size_t n)
++{
++   if (fd < 0 || n == 0)
++      return NULL;
++   char *buf = (char *)malloc(n);
++   if (buf == NULL)
++      return NULL;
++   size_t done = 0;
++   while (done < n) {
++      const ssize_t r = pread(fd, buf + done, n - done, (off_t)(off + done));
++      if (r <= 0) {
++         free(buf);
++         return NULL;
++      }
++      done += (size_t)r;
++   }
++   return buf;
++}
++
+ #ifdef __cplusplus
+ }
+ #endif
+-- 
+2.56.0
+

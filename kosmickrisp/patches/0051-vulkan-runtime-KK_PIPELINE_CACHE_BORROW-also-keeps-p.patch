@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computerguy526 <355510486+computerguy526@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 15:48:47 +0000
+Subject: [PATCH] vulkan/runtime: KK_PIPELINE_CACHE_BORROW also keeps precomp
+ NIR blobs in place (nps5 shmem16)
+
+U11: vk_pipeline_precomp_shader_deserialize copied 118 MB of serialized NIR
+(1,413 blobs) out of the imported cache; inside the borrowed range the blob
+is a fixed blob pointing into it (never grown or freed). Default off.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+(cherry picked from commit 7461af066bfa4e7d0bb560366d08553b35afd7db)
+---
+ src/vulkan/runtime/vk_pipeline.c | 17 +++++++++++++----
+ 1 file changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/src/vulkan/runtime/vk_pipeline.c b/src/vulkan/runtime/vk_pipeline.c
+index 1658409..7771acc 100644
+--- a/src/vulkan/runtime/vk_pipeline.c
++++ b/src/vulkan/runtime/vk_pipeline.c
+@@ -818,10 +818,19 @@ vk_pipeline_precomp_shader_deserialize(struct vk_device *device,
+    for (uint32_t i = 0; i < embedded_sampler_count; i++)
+       shader->embedded_samplers[i] = embedded_samplers[i];
+ 
+-   blob_init(&shader->nir_blob);
+-   blob_write_bytes(&shader->nir_blob, nir_data, nir_size);
+-   if (shader->nir_blob.out_of_memory)
+-      goto fail_cache_obj;
++   if (nir_size != 0 && vk_pipeline_cache_data_is_persistent(nir_data, nir_size)) {
++      /* nps5 shmem16 (KK_PIPELINE_CACHE_BORROW): the serialized NIR stays in
++       * the borrowed cache data; a fixed blob is never freed or grown. U11:
++       * 118 MB of these copies (precomp lookups run for every stage of every
++       * journal-replayed pipeline even when the final shader is cached). */
++      blob_init_fixed(&shader->nir_blob, (void *)nir_data, nir_size);
++      shader->nir_blob.size = nir_size;
++   } else {
++      blob_init(&shader->nir_blob);
++      blob_write_bytes(&shader->nir_blob, nir_data, nir_size);
++      if (shader->nir_blob.out_of_memory)
++         goto fail_cache_obj;
++   }
+ 
+    return &shader->cache_obj;
+ 
+-- 
+2.56.0
+
