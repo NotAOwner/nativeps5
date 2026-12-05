@@ -2421,6 +2421,9 @@ NPS5_TRACE_HLE_DUMP	ps5recomp		pkg/runtime/core/nps5_diag.c
 NPS5_TRACE_HLE_FIRST	ps5recomp		pkg/runtime/core/nps5_diag.c
 NPS5_TRACE_JOIN	ps5recomp		pkg/runtime/kernel/threading/ps4_threading.c
 NPS5_TRACE_SLOWDISPATCH	ps5recomp		pkg/runtime/core/nps5_shadow.c
+NPS5_TROPHIES	ps5recomp	1 hands the title's NpTrophy2 and UniversalDataSystem calls to Kyty's trophy library (NPS5_GPU=kyty): toasts, unlock files and the list_*.json the trophy viewer reads	pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
+NPS5_TROPHY_SELFTEST	kyty	1: 30 s after start, load the title's own trophy file, log the result and toast the first trophy (diagnostic)	src/hybrid/kytyGpuBridge.cpp
+NPS5_TROPHY_VIEWER	kyty	executable the menu bar's Trophies Viewer item starts (default: NPS5_ROOT/nativeps5/tools/trophies/.build/release/NPS5Trophies; an .app made by tools/pack_standalone_app.py carries it)	src/libs/libTrophy.cpp
 NPS5_TSO_RELAX_FUNCS	ps5recomp		pkg/cli/tier1_test.go
 NPS5_TSO_STRICT_FUNCS	ps5recomp		pkg/lifter/arm64_lifter.go
 NPS5_TS_POOL_MAX	anyps5		core/libs/prx/libSceAgcDriver/Execution/src/SelfGuard.cpp

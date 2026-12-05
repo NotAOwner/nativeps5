@@ -8,6 +8,7 @@ launch.env. Afterwards it adds the title's small support files to Contents/Resou
 shader caches into the support folder, and signs the bundle last, so `codesign --verify --strict` passes.
 
 What it does not do, on purpose:
+  - the trophy viewer (tools/trophies) is built and bundled when the title runs with NPS5_TROPHIES=1
   - the game dump is never copied, moved or cloned into the .app: the .app points at it (PS4_APP_DIR, read-only);
   - nothing is deleted from the support folder or the build folder;
   - user data and saves stay where `nps5 run` and `nps5 build` put them (${SUPPORT}/userdata, ${SUPPORT}/savedata).
@@ -124,6 +125,23 @@ def rewrite_env(
     return out, caches, resources
 
 
+TROPHY_VIEWER_DIR = os.path.join(REPO, "tools", "trophies")
+TROPHY_VIEWER_NAME = "NPS5Trophies"
+
+
+def build_trophy_viewer() -> str:
+    """Builds the SwiftUI trophy viewer (tools/trophies, release) and returns the path of its executable. The game's menu bar
+    (Trophies Viewer) starts it from NPS5_TROPHY_VIEWER, so a title that runs with NPS5_TROPHIES=1 needs it inside the .app."""
+    if shutil.which("swift") is None:
+        raise SystemExit("NPS5_TROPHIES=1 needs the trophy viewer in the .app, and `swift` was not found (Xcode command line tools)")
+    subprocess.run(["swift", "build", "-c", "release", "--quiet"], cwd=TROPHY_VIEWER_DIR, check=True)
+    bin_dir = subprocess.check_output(["swift", "build", "-c", "release", "--show-bin-path"], cwd=TROPHY_VIEWER_DIR).decode().strip()
+    exe = os.path.join(bin_dir, TROPHY_VIEWER_NAME)
+    if not os.path.isfile(exe):
+        raise SystemExit(f"{exe} was not built")
+    return exe
+
+
 def launch_env_text(env: dict[str, str]) -> str:
     lines = ["# composed by tools/pack_standalone_app.py"]
     lines += [f"{k}={env[k]}" for k in sorted(env)]
@@ -207,6 +225,10 @@ def pack(dump_dir: str, jobs: int) -> str:
     plan = _compose(title_id, environ)
     kyty_lib = plan.env.get("NPS5_KYTY_GPU_LIB", "") if plan.gpu == "kyty" else ""
     env, caches, resources = rewrite_env(plan.env, kyty_fingerprint(kyty_lib))
+    viewer = ""
+    if plan.env.get("NPS5_TROPHIES") == "1" and kyty_lib:
+        viewer = build_trophy_viewer()
+        env["NPS5_TROPHY_VIEWER"] = "${CONTENTS}/Resources/" + TROPHY_VIEWER_NAME
 
     support = os.path.join(environ.get("NPS5_HOME", os.path.expanduser("~/Library/Application Support/nativeps5")), title_id)
     apps_dir = os.path.join(environ["NPS5_SCRATCH"], "apps")
@@ -228,6 +250,9 @@ def pack(dump_dir: str, jobs: int) -> str:
     res = os.path.join(app, "Contents", "Resources")
     for src, name in resources:
         shutil.copy2(src, os.path.join(res, name))
+    if viewer:
+        shutil.copy2(viewer, os.path.join(res, TROPHY_VIEWER_NAME))
+        subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", os.path.join(res, TROPHY_VIEWER_NAME)], check=True)
     for src, name in caches:
         if not os.path.exists(src):  # not produced yet (no prepared cache, or a journal only): the app creates it
             continue
