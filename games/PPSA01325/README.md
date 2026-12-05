@@ -28,7 +28,7 @@ nativeps5-kyty #3), reviewed and folded into v1.4.7.
   (if a fight or the game does not move on, switch invincible off with - and try again; see docs/keyboard.md)
   ([keyboard.md](../../docs/keyboard.md#opt-in-number-keys-all-off-by-default)). Single player; falls may still send you back.
 - **Physics (v1.4.8):** the profile clamps three per-frame object updates (a plant, the grass mover, the fan lift) to 1/60 s.
-  `--env NPS5_PHYS_LIVE_KEY=1` makes key 9 switch these clamps on and off in game (Shift+9 shows the state), for comparing.
+  `--env NPS5_PHYS_LIVE_KEY=1` makes Shift+9 switch these clamps on and off in game (the message shows the state), for comparing.
 - **Profile files:** [game.tsv](game.tsv), [scenes.tsv](scenes.tsv), [promotions.tsv](promotions.tsv).
 
 ## Set it up
