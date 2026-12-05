@@ -3,7 +3,9 @@
 Changes across the four repositories (this one, `nativeps5-recomp`, `nativeps5-kyty`, `nativeps5-anyps5`); the
 pinned commits are in [components.lock](components.lock).
 
-## Unreleased
+## v1.4.8
+
+**Update note: every title needs `nps5 build` again.** `nativeps5-recomp` and `nativeps5-kyty` move to `v1.4.8` together with this repository (components.lock); `nativeps5-anyps5` stays at `v1.4.7` (unchanged). The runtime every translated title carries changed (cheat patch points, physics clamps). The Kyty codegen fingerprint is unchanged (`fp-549e3f88`), so shader caches stay valid. ASTRO BOT EU 01.019 needs `nps5 cache prepare PPSA21567` once (6 more pipelines, M5 / M6 pair rows) and Astro's Playroom `nps5 cache prepare PPSA01325` once (511 pipelines).
 
 - **ASTRO BOT EU 01.019: flowers off (opt-in, `nps5 run PPSA21567 --flowers off` or `NPS5_FLOWERS=off`; Kyty).** For weaker or 16 GB Macs: 38 instant draw-skip rows (one mesh of a program pair each; hashes and index counts only) leave out the flowers of four levels from the first frame, without the scenery keys; nothing else changes. Box 3 (M5 Pro, 540p, 0 live compiles, frame-weighted wall ms per frame): 47.4 -> 45.4 in one level, 46.0 -> 41.9 in another, game speed 98-105 %. Default on: the launch is unchanged. The same rows act on key 6 with `--scenery-keys on`.
 - **Cheats (opt-in, off by default; recomp, Kyty).** ASTRO BOT 01.007 and EU 01.019 and Astro's Playroom 01.905: infinite jumps and invincibility as run-time patch points (`NPS5_ASTRO_CHEAT_JUMP`, `NPS5_ASTRO_GODMODE`, `NPS5_PLAYROOM_CHEAT_JUMP`, `NPS5_PLAYROOM_GODMODE`) and in-game keys 0 and - (`NPS5_CHEAT_KEYS=1` with `KYTY_SCENE_KEYS=1`), listed in the 4 help panel; while infinite jumps is on a held Cross repeats (`NPS5_CHEAT_JUMP_REPEAT_MS`, default 220). New patch op `skip-store` (a memory store not executed while the flag is on). Tests: patch-site shape, size and sha256 per build, the lifted skip-store and branch-always (invincibility shape) run on synthetic code, the key model. Invincibility was toggled in runs but not proven by a hit in a scripted run.
@@ -15,6 +17,14 @@ pinned commits are in [components.lock](components.lock).
 - **Scenery keys:** mesh rows (`n=<index count>`) for the instant draw skip, a local copy of package-backed level sources, the loaded level's files are never repointed mid-level.
 - **ASTRO BOT EU 01.019 on M5 Macs: 7 graphics pairs back to KosmicKrisp (list).** On M5 (class g17) their pixel program runs in both its LOD-statistics and its plain form, but only the LOD-statistics form had our text, the one-sided case behind the v1.4.7 long-grass flicker; the rows leave the g17 list (tests/data/g17twin019.tsv), no shader text changes.
 - **ASTRO BOT EU 01.019: 6 more pipelines in the shipped list (harvest).** A 23-level play session recorded 6 pipelines the list lacked (no new shaders or permutations; one level the list had never tagged). `kyty_pipeline_list export` of the session journal (`--base` the shipped list) + `merge` adds them: 1763 shaders, 2018 permutations, 3542 pipelines, and more level tags. No-game-code proof and ship record re-run; a test checks the counts and the new level tag.
+- **Release gates (maintainers).** `shadergate.py prepare` fails a prepare whose warm start ended with an error ("warm start N ended rc=X"; such a prepare leaves the pipelines only a warm start builds to compile in play). EU 01.019 custom-pair floors follow the v1.4.8 list (owner OK): M5 (g17) and M6 (g18) 55 -> 52 matched pairs (5 matched pair keys left the list, 2 were added). `shaderseal`: an emitted shader list gets a sealed provenance manifest and a policy file.
+
+**Known issues (v1.4.8):**
+
+- Astro's Playroom: the wind / grass sway flicker in one level is still open (parked); the object clamps do not fix it and the experiment switches stay off. The fan lift is clamped, not proven fixed.
+- ASTRO BOT EU 01.019: the green shimmer on grass is still open. The foliage-off / no-sway work is not in this release.
+- SAROS: a fresh prepare still leaves 2 driver pipelines and 3 Metal libraries to build in the first 150 s of play; the release allowance (`scripts/gates/allow/PPSA07631.tsv`) is unchanged, the Kyty fix is still planned.
+- ASTRO BOT EU 01.019 on M5 and M6 Macs: few of our graphics shaders are in use (Sky Garden on M5: 4 overrides, 3 distinct pairs).
 
 ## v1.4.7
 
