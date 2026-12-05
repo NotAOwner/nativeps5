@@ -3,6 +3,10 @@
 Changes across the four repositories (this one, `nativeps5-recomp`, `nativeps5-kyty`, `nativeps5-anyps5`); the
 pinned commits are in [components.lock](components.lock).
 
+## v1.4.9 (unreleased)
+
+- **ASTRO BOT EU 01.019: no live compile at the colour-to-depth copy (Kyty).** The renderer's own colour32 -> depth copy pipeline (D32 and D32S8) was built on the first such copy in play, so a prepared cache still compiled 2 Metal libraries + 1 pipeline live the first time a level did it (`path_maker_mana_tree`; found at 540p). `KYTY_HELPER_PREWARM=1` (on in the preset) now builds both at start-up, so a prepare archives them. Players need one `nps5 cache prepare`; no codegen change.
+
 ## v1.4.8
 
 **Update note: every title needs `nps5 build` again.** `nativeps5-recomp` and `nativeps5-kyty` move to `v1.4.8` together with this repository (components.lock); `nativeps5-anyps5` stays at `v1.4.7` (unchanged). The runtime every translated title carries changed (cheat patch points, physics clamps). The Kyty codegen fingerprint is unchanged (`fp-549e3f88`), so shader caches stay valid. ASTRO BOT EU 01.019 needs `nps5 cache prepare PPSA21567` once (6 more pipelines, M5 / M6 pair rows) and Astro's Playroom `nps5 cache prepare PPSA01325` once (511 pipelines).

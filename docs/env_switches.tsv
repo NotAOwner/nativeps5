@@ -1349,8 +1349,8 @@ KYTY_HANG_TRACE_OCCLUSION_DRAWS	kyty		src/graphics/host_gpu/renderer/renderDraw.
 KYTY_HANG_TRACE_TIMESTAMP_RINGS	kyty		src/graphics/host_gpu/renderer/eopTimestamps.cpp
 KYTY_HANG_WATCHDOG	kyty		src/common/hangWatchdog.cpp
 KYTY_HANG_WATCHDOG_MS	kyty		src/common/hangWatchdog.cpp
-KYTY_HELPER_PREWARM	kyty	`1` builds the renderer's own tile/detile, D16 and colour-transform pipelines at start-up, so a prepare archives them (on in the preset)	src/graphics/host_gpu/renderer/renderContext.cpp
-KYTY_HELPER_PREWARM	nativeps5	`1` builds the renderer's own tile/detile, D16 and colour-transform pipelines at start-up, so a prepare archives them (on in the preset)	scripts/nps5lib/cache.py
+KYTY_HELPER_PREWARM	kyty	`1` builds the renderer's own tile/detile, D16 and colour-transform pipelines and the colour32 -> depth copy pipelines (D32, D32S8) at start-up, so a prepare archives them (on in the preset)	src/graphics/host_gpu/renderer/renderContext.cpp
+KYTY_HELPER_PREWARM	nativeps5	`1` builds the renderer's own tile/detile, D16 and colour-transform pipelines and the colour32 -> depth copy pipelines (D32, D32S8) at start-up, so a prepare archives them (on in the preset)	scripts/nps5lib/cache.py
 KYTY_HIDPI	kyty	`0` reverts the HiDPI drawable (frame dumps then have the old size)	src/graphics/presentation/window/window.cpp
 KYTY_HOSTED_READ_LOCK	kyty	`1` restores the reader-writer lock on hosted guest reads (87-146 us per draw instead of 9-12)	src/kernel/memory.cpp
 KYTY_HOSTED_RETRIED_WRITES	kyty	1 = guest write faults on GPU-owned pages take the side path instead of a drain (default 0)	src/hybrid/kytyGpuBridge.cpp
