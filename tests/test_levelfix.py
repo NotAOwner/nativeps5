@@ -191,7 +191,8 @@ class Wiring(unittest.TestCase):
         with self.assertRaises(run.Refuse): self.plan([], env={"NPS5_LEVELFIX": "maybe"})
 
     def test_other_title_unchanged(self):
-        self.titles("PPSA00002"); a = self.plan([], tid="PPSA00002"); b = self.plan([], tid="PPSA00002", env={"NPS5_LEVELFIX": "0"})
+        # one fixed run tag: the default tag is the start second, so two plans a second apart differ only by their run dir
+        self.titles("PPSA00002"); a = self.plan(["--tag", "same"], tid="PPSA00002"); b = self.plan(["--tag", "same"], tid="PPSA00002", env={"NPS5_LEVELFIX": "0"})
         self.assertEqual(a.words(), b.words()); self.assertNotIn("NPS5_OVERLAY_DIR", a.env); self.assertEqual(a.warnings, [])
         self.assertFalse(os.path.exists(os.path.join(self.scratch, "scenery")))
 
