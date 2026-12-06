@@ -37,7 +37,7 @@ env	NPS5_AJM5_STRICT=1	-	bring-up: sceAjmBatchJobDecode writes the full 24-byte 
 env	NPS5_ACM_CONTEXT_OK=1	-	sceAcm contexts succeed: with BAD_CONTEXT the audio engine never starts and the boot flow stays behind a black cover (ry_b15 black to present 2400; ry_b18 with it: the intro starts at ~145 s)
 env	NPS5_AJM_OPUS=1	-	AJM codec 24 (Opus) decodes through libopus (dlopen only when on): the intro movies carry Opus audio and the movie clock is audio-driven (recomp 4531584)
 env	NPS5_SAVEDATA_PREPARE_RW=1	-	the save is mounted RDONLY|CREATE2 and opened for writing by sceSaveDataPrepare: without it Prepare fails and the game shows "Failed to mount file system" (ry_b19 vs ry_b20)
-env	NPS5_GUEST_ARGS=-noraytracing	-	the game's own option (argv word, recomp d35ef71): no ray tracing (BVH build, RT GI/sun-shadow kernels, their compiles); phase A 289 -> 106-111 ms/frame (ry_m0w vs ry_nort1/ry_nort2), GPU busy 70-94 % -> 30-35 %; GI from the game's non-RT fallback
+env	NPS5_GUEST_ARGS=-noraytracing -1080p	-	the game's own options (argv words, recomp d35ef71): -noraytracing = no ray tracing (BVH build, RT GI/sun-shadow kernels, their compiles), phase A 289 -> 106-111 ms/frame (ry_m0w vs ry_nort1/ry_nort2); -1080p = 1920x1080 display buffers, 1440x810 internal (was 3840x2160 / 2880x1620), phase A 111 -> 55.0 / 48.0 / 71.4 ms/frame (ry_res1080 / b / c; USER 12-06 'add -1080p to the rayman profile'); open: one Kyty texture-cache EXIT in 3 runs (checklist)
 env	KYTY_BINDLESS=1	gpu=kyty	bindless images (descriptor indexing): needed by KYTY_RUNTIME_IMAGES
 env	KYTY_BINDLESS_RECORD_RETRY=1	gpu=kyty	bindless bundle as tested (Insomniac preset words), ry_b8 on
 env	KYTY_HEAP_KEY_MASK=1	gpu=kyty	bindless bundle as tested, ry_b8 on
