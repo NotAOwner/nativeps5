@@ -43,7 +43,7 @@ scene_tag_skip	ui_
 marker	worldmap	open:levels/worldmap/
 run_secs	default=90	max=180
 blank_fail_s	90
-cache	kind=kyplst	limit_mb=896	app_ver=01.019.000
+cache	kind=kyplst	limit_mb=1344	cap_mb=1536	app_ver=01.019.000
 
 # 01.019 (2026-12-01, hashes on box 3): the hero_ape_escape level file (01.007 src 717419.. -> b9e4fc7b..) and one underwater_aerial_garden
 # file (01.007 src 6ef47d87.. -> f844e282.., same file= key) changed since 01.007. Their rows were re-derived on 01.019 (same keys, new src=):

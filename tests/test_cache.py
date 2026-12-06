@@ -128,6 +128,43 @@ class T(unittest.TestCase):
         txt = open(gp).read().replace("cache\tkind=kyplst\tlimit_mb=448\tapp_ver=01.001.000", row)
         open(gp, "w").write(txt)
 
+    def put_cache_row(self, row):
+        """Replace whatever `cache` row the fixture game.tsv holds (set_cache_row only replaces the original one)."""
+        gp = os.path.join(self.tmp, "games", "PPSA00001", "game.tsv")
+        lines = [row if l.startswith("cache\t") else l for l in open(gp).read().split("\n")]
+        open(gp, "w").write("\n".join(lines))
+
+    def test_finallive_title_cap_mb_raises_the_cap_and_the_replay_limit(self):
+        # finallive (v1.4.9): `cache cap_mb=` is the title's own driver cache file cap (Kyty discards a cache above it at start);
+        # limit_mb may go up to 7/8 of it. Without the word every title keeps 1024 / 896.
+        self.assertEqual(cache.driver_cap_mb({}, {}), 1024)
+        self.assertEqual(cache.driver_cap_mb({}, {"cap_mb": "1536"}), 1536)
+        self.assertEqual(cache.driver_cap_mb({}, {"cap_mb": "x"}), 1024)
+        self.assertEqual(cache.driver_cap_mb({}, {"cap_mb": "512"}), 1024)                  # never below ours
+        self.assertEqual(cache.driver_cap_mb({"KYTY_DRIVER_CACHE_MAX_MB": "2048"}, {"cap_mb": "1536"}), 2048)   # a user's larger cap wins
+        self.assertEqual(cache.driver_cap_mb({"KYTY_DRIVER_CACHE_MAX_MB": "1100"}, {"cap_mb": "1536"}), 1536)
+        self.assertEqual(cache.driver_cap_mb({}, {"cap_mb": "99999"}), 3584)
+        self.assertEqual(cache.replay_limit_mb({"limit_mb": "1344"}, cache.driver_cap_mb({}, {"cap_mb": "1536"})), "1344")
+        self.assertEqual(cache.replay_limit_mb({"limit_mb": "1500"}, cache.driver_cap_mb({}, {"cap_mb": "1536"})), "1344")   # 7/8 of the cap
+        self.assertEqual(cache.replay_limit_mb({"limit_mb": "1344"}, cache.driver_cap_mb({}, {})), "896")    # no cap_mb: unchanged
+        # the words a prepare and a normal start pass: the discard threshold (KYTY_DRIVER_CACHE_MAX_MB) and the limit follow the row
+        for row, cap, lim in (("cache\tkind=kyplst\tlimit_mb=1344\tcap_mb=1536\tapp_ver=01.001.000", "1536", "1344"),
+                              ("cache\tkind=kyplst\tlimit_mb=448\tapp_ver=01.001.000", "1024", "448"),
+                              ("cache\tkind=kyplst\tlimit_mb=1344\tapp_ver=01.001.000", "1024", "896")):
+            self.put_cache_row(row)
+            cx = cache.context("PPSA00001", self.env)
+            for words in (cache.prepare_words(cx, "/app0"), cache.launch_words(cx, "/app0")):
+                w = dict(words)
+                self.assertEqual((w["KYTY_DRIVER_CACHE_MAX_MB"], w["KYTY_PIPELINE_LIST_CACHE_LIMIT_MB"]), (cap, lim), row)
+        # the at-limit test of the final / heal passes uses the same limit: 939.6 MB is at 896, not at 1344
+        self.put_cache_row("cache\tkind=kyplst\tlimit_mb=1344\tcap_mb=1536\tapp_ver=01.001.000")
+        cx = cache.context("PPSA00001", self.env); os.makedirs(cx.dir, exist_ok=True)
+        with open(os.path.join(cx.dir, "PPSA00001.bin"), "w") as f:
+            f.truncate(939602972)
+        self.assertIsNone(cache.driver_cache_at_limit(cx))
+        self.put_cache_row("cache\tkind=kyplst\tlimit_mb=896\tapp_ver=01.001.000")
+        self.assertEqual(cache.driver_cache_at_limit(cache.context("PPSA00001", self.env)), (896, 896))
+
     def test_journal_kind_gets_one_stable_player_dir(self):
         # uewarmC: `cache kind=journal` = no list, one dir per player, the same for any stack commit
         self.set_cache_row("cache\tkind=journal")

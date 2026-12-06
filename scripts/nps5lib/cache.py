@@ -222,14 +222,22 @@ def journal_words(ctx):
     return [("KYTY_PIPELINE_LIST", "0")]
 
 
-def driver_cap_mb(environ):
-    """The driver cache cap handed to Kyty: ours, or the user's own KYTY_DRIVER_CACHE_MAX_MB when it is larger (a user who raised it
-    for a big cache keeps it; the env file is read after these words, so a smaller value would win otherwise)."""
+def driver_cap_mb(environ, opts=None):
+    """The driver cache cap handed to Kyty: ours (or the title's game.tsv `cache cap_mb=`), or the user's own KYTY_DRIVER_CACHE_MAX_MB
+    when it is larger (a user who raised it for a big cache keeps it; the env file is read after these words, so a smaller value
+    would win otherwise). finallive (v1.4.9): a title whose complete driver cache is over 7/8 of 1024 MB (ASTRO BOT 01.019 with the
+    foliage variants: 939.6 MB) raises its own cap, so that its replay limit sits above the cache: at the 1024 cap the start replay and
+    the final archive pass built nothing ("beyond the driver cache limit")."""
+    base = DRIVER_CACHE_CAP_MB
+    try:
+        base = max(base, int((opts or {}).get("cap_mb", "0")))
+    except ValueError:
+        pass
     try:
         user = int((environ or {}).get("KYTY_DRIVER_CACHE_MAX_MB", "0"))
     except ValueError:
         user = 0
-    return min(max(DRIVER_CACHE_CAP_MB, user), 3584)
+    return min(max(base, user), 3584)
 
 
 def replay_limit_mb(opts, cap_mb=DRIVER_CACHE_CAP_MB):
@@ -283,7 +291,7 @@ def prepare_words(ctx, app0):
     exe = [("KYTY_PIPELINE_LIST_EXE", os.path.join(app0, "eboot.bin"))]   # a code=ue5 list can still hold executable shaders (SAROS: 41); without the eboot Kyty ignores the whole list
     return [("KYTY_PIPELINE_LIST", ctx.list_path), ("KYTY_PIPELINE_LIST_PREPARE", "1"),
             ("KYTY_PIPELINE_LIST_APP_VER", o.get("app_ver", ""))] + exe + ue5 + [
-            ("KYTY_PIPELINE_LIST_CACHE_LIMIT_MB", replay_limit_mb(o, driver_cap_mb(ctx.environ))), ("KYTY_DRIVER_CACHE_MAX_MB", str(driver_cap_mb(ctx.environ))), ("KYTY_PIPELINE_STATS", "1"), ("KYTY_PROGRESS_TITLE_LOG", "1"),
+            ("KYTY_PIPELINE_LIST_CACHE_LIMIT_MB", replay_limit_mb(o, driver_cap_mb(ctx.environ, o))), ("KYTY_DRIVER_CACHE_MAX_MB", str(driver_cap_mb(ctx.environ, o))), ("KYTY_PIPELINE_STATS", "1"), ("KYTY_PROGRESS_TITLE_LOG", "1"),
             ("KYTY_HELPER_PREWARM", "1"),   # the renderer's own tile/detile pipelines are in no list: built (and archived) by the prepare too
             # v1.1.2: the profile defers KosmicKrisp's archive flush to exit for play; a prepare waits one flush period before it ends
             # (Kyty, pipelineCache.cpp), so it keeps KosmicKrisp's own 32 pipelines / 10 s.
@@ -322,7 +330,7 @@ def launch_words(ctx, app0):
     exe = [("KYTY_PIPELINE_LIST_EXE", os.path.join(app0, "eboot.bin"))]   # a code=ue5 list can still hold executable shaders (SAROS: 41); without the eboot Kyty ignores the whole list
     return [("KYTY_PIPELINE_LIST", ctx.list_path), ("KYTY_PIPELINE_LIST_APP_VER", o.get("app_ver", ""))] + exe + \
         [("KYTY_PIPELINE_REPLAY_ALL", "1"), ("KYTY_HELPER_PREWARM", "1"),
-            ("KYTY_PIPELINE_LIST_CACHE_LIMIT_MB", replay_limit_mb(o, driver_cap_mb(ctx.environ))), ("KYTY_DRIVER_CACHE_MAX_MB", str(driver_cap_mb(ctx.environ)))] + ue5 + \
+            ("KYTY_PIPELINE_LIST_CACHE_LIMIT_MB", replay_limit_mb(o, driver_cap_mb(ctx.environ, o))), ("KYTY_DRIVER_CACHE_MAX_MB", str(driver_cap_mb(ctx.environ, o)))] + ue5 + \
         metalmod.launch_words(ctx.dir, os.path.join(ctx.p.dir, metalmod.LIST_NAME), ctx.environ)[0]
 
 
@@ -1163,7 +1171,8 @@ def driver_cache_at_limit(ctx):
         size = os.path.getsize(p)
     except OSError:
         return None
-    limit = int(replay_limit_mb(cache_opts(ctx.p), driver_cap_mb(ctx.environ)))
+    o = cache_opts(ctx.p)
+    limit = int(replay_limit_mb(o, driver_cap_mb(ctx.environ, o)))
     if size < (limit - DRIVER_CACHE_ASIDE_MARGIN_MB) * 1048576:
         return None
     return size // 1048576, limit

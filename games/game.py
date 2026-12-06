@@ -205,10 +205,11 @@ def v_cache(v, a):
     if kv.get("kind") not in ("kyplst", "journal", "none"): return "kind=kyplst|journal|none required"
     for k, val in kv.items():
         if k == "limit_mb" and not val.isdigit(): return "limit_mb must be decimal"
+        if k == "cap_mb" and not (val.isdigit() and 1024 <= int(val) <= 3584): return "cap_mb must be decimal, 1024..3584"
         if k == "app_ver" and not re.fullmatch(r"\d+(\.\d+)+", val): return "app_ver must look like 01.007.000"
         if k == "dir" and val != "player": return "dir must be player"
         if k == "code" and val != "ue5": return "code must be ue5"
-        if k not in ("kind", "limit_mb", "app_ver", "dir", "code"): return "unknown cache word %r" % k
+        if k not in ("kind", "limit_mb", "cap_mb", "app_ver", "dir", "code"): return "unknown cache word %r" % k
     if kv.get("code") and (kv.get("kind") != "kyplst" or kv.get("dir") != "player"): return "code=ue5 needs kind=kyplst and dir=player"
 def v_ue5(v, a):
     w = " ".join(v).split(); kv = dict(x.partition("=")[::2] for x in w)

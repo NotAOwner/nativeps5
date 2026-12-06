@@ -73,6 +73,14 @@ class CheckTests(Base):
             errs, _ = self.check(game_tsv=GAME + row)
             self.assertEqual(errs == [], ok, (row, errs))
 
+    def test_cache_cap_mb(self):
+        # finallive (v1.4.9): the title's own driver cache cap, 1024..3584 decimal
+        for row, ok in (("cache\tkind=kyplst\tlimit_mb=1344\tcap_mb=1536\n", True), ("cache\tkind=kyplst\tcap_mb=3584\n", True),
+                        ("cache\tkind=kyplst\tcap_mb=512\n", False), ("cache\tkind=kyplst\tcap_mb=4096\n", False),
+                        ("cache\tkind=kyplst\tcap_mb=1.5g\n", False), ("cache\tkind=kyplst\tcapmb=1536\n", False)):
+            errs, _ = self.check(game_tsv=GAME + row)
+            self.assertEqual(errs == [], ok, (row, errs))
+
     UE5 = "ue5\tdecoder=0x926510\tfp=1f82e44a65371db3\tabi=oodlelz14\n"
     UE5C = "cache\tkind=kyplst\tdir=player\tcode=ue5\tapp_ver=01.001\tlimit_mb=448\n"
     UE5ENV = ("env\tNPS5_UECVAR_SET=g.TimeoutForBlockOnRenderFence=1800000\t-\tfence\n" "env\tNPS5_UECVAR_SET_FOR=100000\t-\tkeep applied\n"

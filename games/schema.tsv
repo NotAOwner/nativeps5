@@ -22,7 +22,7 @@
 #   forbidrow KEY[=VALUE] [why]; refused from any source (profile, preset, --env), exit 78
 #   marker    <name> <spec>; spec = log:<regex> | open:<regex> | present:<n>
 #   runsecs   default=<s> max=<s>
-#   cache     kind=kyplst|journal|none [dir=player] [code=ue5] [limit_mb=<n>] [app_ver=<x.y.z>]   (journal = no list: a stable per-player dir the title fills while played)
+#   cache     kind=kyplst|journal|none [dir=player] [code=ue5] [limit_mb=<n>] [cap_mb=<n>] [app_ver=<x.y.z>]   (journal = no list: a stable per-player dir the title fills while played; cap_mb = the title's driver cache file cap, 1024..3584, default 1024: limit_mb stays <= 7/8 of it)
 #   ue5row    decoder=<0x guest vaddr> fp=<16 hex FNV-1a 64 of the 64 bytes at it> abi=oodlelz14 (all three; needs cache code=ue5, which needs kind=kyplst dir=player)
 #   addrbuild guest address (hex) [build=<version or eboot prefix>]
 #   scenery   <level> <preset|category> src=<sha256> class=<class> drop=<len>:<hash16>[,...] [file=<len>:<hash16>] [strip=suspend_group] (category rows) or [keep=<len>:<hash16>[,...]] (legacy rows: models never removed, collision shapes); preset = reduced | minimal (legacy 5-word form), category = flowers | grass | moss | other; file= = hash of a sub-level file's path below the level folder (absent = level.lvx); names only as hashes (scripts/nps5lib/scenery.py)
