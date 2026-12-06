@@ -233,6 +233,10 @@ env	NPS5_QOS_GPU=rt	gpu=kyty	the GPU-feeding threads run at real-time priority (
 env	KYTY_FOLIAGE_START=still=0,fast=1	gpu=kyty	wind foliage without its feedback store (FAST 1; the vertex output is exact, only the game's own wind-displacement feedback is gone): the GPU keeps vertex reuse, wind-heavy levels -6.7..-18 ms per frame (M5); every switchable state is built by the prepare (KYTY_FOLIAGE_PREWARM). Off: `--env KYTY_FOLIAGE_START=fast=0`
 env	KYTY_DRIVER_CACHE_PERSIST_MAP=1	gpu=kyty	shmem16: the driver cache file stays a read-only mapping that KosmicKrisp borrows (its shaders' packed Metal source is not copied to the heap); with the next word about -1.6 GB footprint in one level on an M5 at the same speed. Off: `--env KYTY_DRIVER_CACHE_PERSIST_MAP=0`
 env	KK_SPIRV_COMPRESS=2	gpu=kyty	shmem16: KosmicKrisp keeps shader-module SPIR-V packed in a per-process spill file (read only on a pipeline-stage cache miss). Off: `--env KK_SPIRV_COMPRESS=0`
+env	NPS5_ASTRO_GI_PROBES_OFF=1	-	global-illumination probes off (recomp patch point gi_probes, load-zero at the probe flag; default on since v1.4.9): flatter indirect light, Sky Garden -3.5 ms per frame on an M4 Pro (USER 12-05 default-on decision). Off: `--env NPS5_ASTRO_GI_PROBES_OFF=0`
+env	NPS5_PATCH_LIVE_KEY=gi_probes	gpu=kyty	Shift+6 toggles the GI probes live (toast `GI: ON/OFF`; 0 live compiles: the prepare builds both GI states); the start state is NPS5_ASTRO_GI_PROBES_OFF
+env	NPS5_PATCH_LIVE_LABEL=GI	gpu=kyty	the Shift+6 toast / panel name
+env	NPS5_PATCH_LIVE_INVERT=1	gpu=kyty	gi_probes on = GI off: the toast shows the GI state
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps: kernel panic 2026-11-16
 env_forbidden	APS5_PROFILE_GPU	GPU timestamp counter-heap profiling
 env_forbidden	APS5_PROFILE_PASSES	GPU timestamp counter-heap profiling

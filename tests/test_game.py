@@ -553,7 +553,8 @@ class AstroListTwinsTests(unittest.TestCase):
 class AstroV149DefaultsTests(unittest.TestCase):
     """v1.4.9 (USER 2026-12-05): ASTRO BOT EU 01.019 turns on the wind-foliage lever FAST 1 (foliage_table + KYTY_FOLIAGE_START) and the
     shmem16 memory words (KYTY_DRIVER_CACHE_PERSIST_MAP=1 + KK_SPIRV_COMPRESS=2), kyty back end only; no other title carries them."""
-    WORDS = {"KYTY_FOLIAGE_START": "still=0,fast=1", "KYTY_DRIVER_CACHE_PERSIST_MAP": "1", "KK_SPIRV_COMPRESS": "2"}
+    WORDS = {"KYTY_FOLIAGE_START": "still=0,fast=1", "KYTY_DRIVER_CACHE_PERSIST_MAP": "1", "KK_SPIRV_COMPRESS": "2",
+             "NPS5_PATCH_LIVE_KEY": "gi_probes", "NPS5_PATCH_LIVE_LABEL": "GI", "NPS5_PATCH_LIVE_INVERT": "1"}
 
     def compose(self, tid, **kw):
         p = game.Profile(os.path.join(game.REPO, "games", tid))
@@ -570,6 +571,13 @@ class AstroV149DefaultsTests(unittest.TestCase):
         nostore = {c[2] for _, c in rows if c[0] == "fast" and "nostore" in c[4].split(",")}
         self.assertEqual(len(nostore), 12)                      # every wind program with the feedback atomic
         self.assertGreaterEqual(len([c for _, c in rows if c[0] == "still"]), 54)
+
+    def test_gi_probes_off_on_every_back_end(self):
+        # v1.4.9: GI probes off is the ASTRO EU default (USER 12-05); the word is a recomp run-time patch word, so it is in both compositions
+        for gpu in ("kyty", "anyps5"):
+            self.assertEqual(self.compose("PPSA21567", gpu=gpu).get("NPS5_ASTRO_GI_PROBES_OFF"), "1", gpu)
+        reg = open(os.path.join(game.REPO, "games", "PPSA21567", "promotions.tsv")).read()
+        self.assertIn("PPSA21567\tNPS5_ASTRO_GI_PROBES_OFF=1\tKEEP", reg)
 
     def test_astro_eu_anyps5_carries_none(self):
         env = self.compose("PPSA21567", gpu="anyps5")

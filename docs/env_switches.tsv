@@ -2277,8 +2277,10 @@ NPS5_PAD_MOTION_TRACE	anyps5		core/libs/tests/GuestPadMotion.cpp
 NPS5_PAD_NET	kyty	`<port>`: a controller on another Mac forwards its input over loopback TCP (tools-host padfwd); default off	src/libs/controller.cpp
 NPS5_PAK_LOCALE_FALLBACK	ps5recomp		pkg/runtime/kernel/vfs/ps4_pak.c
 NPS5_PATCH_BOOT	nativeps5		tests/test_patch_real.py
-NPS5_PATCH_LIVE_KEY	kyty	`1` = Shift+6 toggles one run-time patch setting of the title (ASTRO BOT EU 01.019: gi_probes) and shows its state; needs KYTY_SCENE_KEYS=1 (playtest, default off)	src/graphics/host_gpu/renderer/patchLiveKey.cpp
+NPS5_PATCH_LIVE_INVERT	kyty	`1` = the patch flag on means the feature is off (the toast and panel show the feature: GI ON when gi_probes is 0)	src/graphics/host_gpu/renderer/patchLiveKey.cpp
+NPS5_PATCH_LIVE_KEY	kyty	`<patch key>` of one run-time patch setting that Shift+6 toggles live (toast `<label>: ON/OFF`, 4 help panel line with KYTY_SCENE_KEYS=1); ASTRO BOT EU 01.019 profile: `gi_probes` (v1.4.9, default unset = no key)	src/graphics/host_gpu/renderer/patchLiveKey.cpp
 NPS5_PATCH_LIVE_KEY_SCRIPT	kyty	automated checks only: scripted Shift+6 presses `<seconds>[,...]`; needs NPS5_PATCH_LIVE_KEY=1	src/graphics/host_gpu/renderer/patchLiveKey.cpp
+NPS5_PATCH_LIVE_LABEL	kyty	name the Shift+6 toast and panel line show for NPS5_PATCH_LIVE_KEY (ASTRO BOT EU 01.019: `GI`)	src/graphics/host_gpu/renderer/patchLiveKey.cpp
 NPS5_PATCH_OTHER_NATIVE	nativeps5		tests/test_patch_real.py
 NPS5_PATCH_REAL	nativeps5		tests/test_patch_real.py
 NPS5_PATCH_SCRATCH	nativeps5		tests/test_patch_real.py
