@@ -174,9 +174,13 @@ class T(unittest.TestCase):
         gioff = {0x3cc04c08c313b674, 0x9694ee73c58035f8, 0xc1fae28e0c402db3, 0xd52ed3d5aaefee75}
         more = {0x24923106f358319b, 0xa526d69e2a519a42, 0x622578b44be73f82, 0x27cd45674fb7baa4, 0x883fe1045aee46ad, 0x7360ad6feed69930}
         self.assertEqual(gioff - keys, set()); self.assertEqual(more - keys, set())
-        self.assertGreaterEqual(struct.unpack_from("<I", raw, 0)[0], 3552)  # pipeline records (a few share a key)
-        self.assertEqual(struct.unpack_from("<I", secs[3], 0)[0], 1763)    # no foliage variant shader records
-        self.assertEqual(struct.unpack_from("<I", secs[4], 0)[0], 2018)
+        # harvest 2 (every 01.019 journal of 12-01..12-06, USER sessions + rig/foliage/gikey homes): 4 more pipelines, 2 of them on one new
+        # vertex shader (lvlcap019 rig + the 12-05 21:45 session), still no foliage variant records
+        rig = {0x37df5762266dfad9, 0x44f3a5464791eaa4, 0x6d16c6678ee2f50c, 0x81fdaa3e9463ab6d}
+        self.assertEqual(rig - keys, set())
+        self.assertGreaterEqual(struct.unpack_from("<I", raw, 0)[0], 3557)  # pipeline records (a few share a key)
+        self.assertEqual(struct.unpack_from("<I", secs[3], 0)[0], 1764)    # +1 vertex shader, no foliage variant shader records
+        self.assertEqual(struct.unpack_from("<I", secs[4], 0)[0], 2020)
 
     def test_bad_list(self):
         with tempfile.TemporaryDirectory() as d:
