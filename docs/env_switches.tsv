@@ -863,11 +863,14 @@ KK_PIPELINE_ARCHIVE_PREFAULT	kosmickrisp	prepfast S5: 1 = every archive segment'
 KK_PIPELINE_ARCHIVE_PREFAULT	nativeps5	set by NPS5_PREPARE_PREFAULT	scripts/nps5lib/cache.py
 KK_PIPELINE_ARCHIVE_READAHEAD	kosmickrisp		bridge/mtl_compiler.m
 KK_PIPELINE_ARCHIVE_SIGTERM	kosmickrisp		bridge/mtl_compiler.m
+KK_PIPELINE_CACHE_BORROW	kosmickrisp	`<hex address>:<hex size>` of a read-only mapping the pipeline cache may keep pointers into instead of copying (packed Metal source, cache objects, precompiled NIR); set by Kyty with KYTY_DRIVER_CACHE_PERSIST_MAP=1, not by hand (v1.4.9, default unset)	src/vulkan/runtime/vk_pipeline_cache.c
+KK_PIPELINE_CACHE_BORROW	kyty	Kyty sets it for KosmicKrisp to the payload range of the mapped driver cache when KYTY_DRIVER_CACHE_PERSIST_MAP=1 (v1.4.9)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KK_QUEUE_ERROR_EXIT	kosmickrisp	exit 74 after a Metal queue 'access revoked' error, once every waiter's event has been raised	vulkan/kk_safety.c
 KK_RP_LIVE_FILE	kosmickrisp		vulkan/kk_cmd_buffer.c
 KK_RP_MERGE	kosmickrisp	`1` merges render passes by deferring the encoder end; measured: nothing to merge (0-1 per second)	vulkan/kk_cmd_buffer.c
 KK_RP_NOLOAD_DIAG	kosmickrisp	DIAGNOSTIC, wrong picture by design: every attachment load becomes 'don't care'	vulkan/kk_cmd_buffer.c
 KK_RP_STATS	kosmickrisp		vulkan/kk_cmd_buffer.c
+KK_SPIRV_COMPRESS	kosmickrisp	`1` keeps shader-module SPIR-V packed in memory, `2` in a per-process spill file read only on a pipeline-stage cache miss (v1.4.9, default off; ASTRO BOT EU 01.019 profile sets 2 with KYTY_DRIVER_CACHE_PERSIST_MAP=1)	src/vulkan/runtime/vk_spirv_pack.h
 KK_TEST_GPU_LOST	kosmickrisp	test hook: injects `<n>` synthetic access-revoked errors	vulkan/kk_safety.c
 KK_TEST_OOM	kosmickrisp	test hook: injects `<n>` synthetic out-of-memory failures	vulkan/kk_safety.c
 KK_TS_RELAXED	kosmickrisp		bridge/mtl_encoder.m
@@ -1175,6 +1178,7 @@ KYTY_DRAW_RUN_WRITES	nativeps5		titles/kyty-preset.env
 KYTY_DRAW_SEQUENCE_FAST	kyty		src/graphics/host_gpu/renderer/colorRenderTarget.cpp
 KYTY_DRAW_SEQUENCE_VERIFY	kyty		src/graphics/host_gpu/renderer/colorRenderTarget.cpp
 KYTY_DRAW_WRITE_SINK	kyty		src/graphics/host_gpu/renderer/context.cpp
+KYTY_DRIVER_CACHE_PERSIST_MAP	kyty	`1` keeps the driver pipeline cache file as a read-only mapping that KosmicKrisp borrows (KK_PIPELINE_CACHE_BORROW) instead of copying it to the heap (v1.4.9, default off; ASTRO BOT EU 01.019 profile sets it)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_DUMP_BC	kyty		src/graphics/presentation/window/swapchain.cpp
 KYTY_DUMP_BC_ADDRS	kyty		src/graphics/presentation/window/swapchain.cpp
 KYTY_DUMP_BC_ALL	kyty		src/graphics/presentation/window/swapchain.cpp
@@ -1264,6 +1268,9 @@ KYTY_FLIGHTREC_WINDOW_S	kyty	seconds of history a dump holds per ring; default 1
 KYTY_FLIP_LOG	kyty		src/graphics/presentation/window/swapchain.cpp
 KYTY_FLIP_WAIT_MODE	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_FOLD_LANE_MASKS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_FOLIAGE_FILE	kyty	foliage lever table (games/<id>/foliage.tsv rows `still` / `fast`; set by `nps5 run` from the profile's foliage_table row): wind vertex programs whose wind time STILL pins and whose feedback store FAST leaves out (v1.4.9; ASTRO BOT EU 01.019 only)	src/graphics/host_gpu/renderer/foliageLever.cpp
+KYTY_FOLIAGE_PREWARM	kyty	`1` (default when KYTY_FOLIAGE_FILE is set) builds every list pipeline of a table program in each state the foliage keys can reach, so a prepare archives them and a key press compiles nothing; `0` = off	src/graphics/host_gpu/renderer/foliageLever.cpp
+KYTY_FOLIAGE_START	kyty	start state of the foliage levers, `still=<0|1>,fast=<0|1|2>` (ASTRO BOT EU 01.019 profile: `still=0,fast=1`); FAST 1 leaves out the wind feedback store, FAST 2 also aliases export words and acts only with STILL on; with KYTY_SCENE_KEYS=1 Shift+8 toggles STILL and Shift+7 cycles FAST	src/graphics/host_gpu/renderer/foliageLever.cpp
 KYTY_FOOTPRINT_FACTOR_PCT	kyty	footprint governor: budget factor in percent while active, 20..100, default 60 (never raises the budget, floor 1 GiB)	src/hybrid/footprintGovernor.h
 KYTY_FOOTPRINT_GOVERNOR	kyty	1 = footprint governor (default off): above a soft mark of the self memory limit the planning budget is scaled down so the image/buffer collectors and the native image pool run before the limit exit; never changes the limit	src/hybrid/kytyGpuBridge.cpp
 KYTY_FOOTPRINT_HOLD_MS	kyty	footprint governor: ms below the leave mark before it releases, 0..600000, default 5000	src/hybrid/footprintGovernor.h
@@ -1427,6 +1434,11 @@ KYTY_LDS_DEVICE_BUFFER	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_LDS_DEVICE_BUFFER_MB	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_LDS_LIMIT_OVERRIDE	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_LDS_WAITCNT_BARRIER	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_LEVEL_RELEASE	kyty	`1` opens one memory release window after a level boundary (reduced budget factor, one native image pool flush, malloc relief; v1.4.9, default off)	src/hybrid/kytyGpuBridge.cpp
+KYTY_LEVEL_RELEASE_FACTOR_PCT	kyty	KYTY_LEVEL_RELEASE: budget factor in the window, percent (default 50, 20-100)	src/hybrid/kytyGpuBridge.cpp
+KYTY_LEVEL_RELEASE_GRACE_MS	kyty	KYTY_LEVEL_RELEASE: wait after the level boundary before the window opens, ms (default 3000)	src/hybrid/kytyGpuBridge.cpp
+KYTY_LEVEL_RELEASE_MIN_PCT	kyty	KYTY_LEVEL_RELEASE: the window opens only above this percent of the memory limit (default 60, 10-98)	src/hybrid/kytyGpuBridge.cpp
+KYTY_LEVEL_RELEASE_WINDOW_MS	kyty	KYTY_LEVEL_RELEASE: window length, ms (default 6000, 500-120000)	src/hybrid/kytyGpuBridge.cpp
 KYTY_LIB	nativeps5		scripts/nps5lib/run.py
 KYTY_LIVE_FILE	kyty		src/common/hangWatchdog.cpp
 KYTY_LIVE_SEQ	kyty		src/common/liveSwitch.cpp
@@ -2089,6 +2101,7 @@ NPS5_APP0_DIR	ps5recomp	the title's dump folder (read-only), mounted as /app0	pk
 NPS5_ASM	ps5recomp		pkg/cli/asmpipe.go
 NPS5_ASTRO_CHEAT_JUMP	ps5recomp	cheat (opt-in, default off): `1` = infinite jumps on ASTRO BOT 01.007 / 01.019 (the air jump is never recorded as used; side effect: no hover). Also the in-game key 0 with NPS5_CHEAT_KEYS=1	profiles/patches/PPSA21564.json
 NPS5_ASTRO_FAST_LIGHTING	ps5recomp		pkg/cli/settingsdialog_test.go
+NPS5_ASTRO_GI_PROBES_OFF	ps5recomp	ASTRO BOT EU 01.019 patch point gi_probes (load-zero at the global-illumination probe flag): default on since v1.4.9 (flatter indirect light, faster); `0` = the game's probes	profiles/patches/PPSA21567.json
 NPS5_ASTRO_GODMODE	ps5recomp	cheat (opt-in, default off): `1` = invincible on ASTRO BOT 01.007 / 01.019 (hits are refused; falls and kill volumes still respawn). Also the in-game key - with NPS5_CHEAT_KEYS=1	profiles/patches/PPSA21564.json
 NPS5_ASTRO_REALTIME	nativeps5		tests/compare_env.sh
 NPS5_ASTRO_REALTIME	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
@@ -2264,6 +2277,8 @@ NPS5_PAD_MOTION_TRACE	anyps5		core/libs/tests/GuestPadMotion.cpp
 NPS5_PAD_NET	kyty	`<port>`: a controller on another Mac forwards its input over loopback TCP (tools-host padfwd); default off	src/libs/controller.cpp
 NPS5_PAK_LOCALE_FALLBACK	ps5recomp		pkg/runtime/kernel/vfs/ps4_pak.c
 NPS5_PATCH_BOOT	nativeps5		tests/test_patch_real.py
+NPS5_PATCH_LIVE_KEY	kyty	`1` = Shift+6 toggles one run-time patch setting of the title (ASTRO BOT EU 01.019: gi_probes) and shows its state; needs KYTY_SCENE_KEYS=1 (playtest, default off)	src/graphics/host_gpu/renderer/patchLiveKey.cpp
+NPS5_PATCH_LIVE_KEY_SCRIPT	kyty	automated checks only: scripted Shift+6 presses `<seconds>[,...]`; needs NPS5_PATCH_LIVE_KEY=1	src/graphics/host_gpu/renderer/patchLiveKey.cpp
 NPS5_PATCH_OTHER_NATIVE	nativeps5		tests/test_patch_real.py
 NPS5_PATCH_REAL	nativeps5		tests/test_patch_real.py
 NPS5_PATCH_SCRATCH	nativeps5		tests/test_patch_real.py
