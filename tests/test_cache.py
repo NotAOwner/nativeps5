@@ -1101,6 +1101,70 @@ class T(unittest.TestCase):
         self.assertEqual(len([r for r in runs if r[0] == "cache-prepare"]), 2 + cache.FINAL_PASSES_MAX)
         self.assertIn("still 2 libraries compiled from source", out)
 
+    def finallive_runner(self, c, libs_per_pass, runs, drv_mib, seen):
+        """livefix_runner + finallive: pass 2 leaves a driver cache of drv_mib MiB (sparse); every later pass records whether it
+        still finds it."""
+        inner = self.livefix_runner(c, libs_per_pass, runs)
+        drv = os.path.join(c.dir, "PPSA00001.bin")
+        def runner(cmd, env=None, capture=False):
+            if not capture and cmd[0] != "bash" and cmd[cmd.index("--tag") + 1] == "cache-prepare":
+                k = len([r for r in runs if r[0] == "cache-prepare"])
+                if k >= 2:
+                    seen.append(os.path.exists(drv))
+                rc = inner(cmd, env, capture)
+                with open(drv, "a") as f:
+                    f.truncate(drv_mib * 1048576)
+                return rc
+            return inner(cmd, env, capture)
+        return runner
+
+    def test_finallive_final_archive_pass_sets_an_at_limit_driver_cache_aside(self):
+        # finallive (v1.4.9): pass 2's driver cache crossed the replay limit (box 3: 939.6 MB over 896 MiB) and the final archive
+        # pass replayed nothing ("1 built ... 4973 beyond the driver cache limit"): a pipeline archived from a SOURCE library
+        # compiled live in game. At the limit (fixture: limit_mb=448) the cache is set aside before every final pass.
+        c = self.ctx(); os.makedirs(c.dir); self.env["NPS5_KK_LIBCACHE_BUILD"] = os.path.abspath(__file__); runs, seen = [], []
+        rc, out, err = self.run_main(["prepare", "PPSA00001", "--no-warm"], self.finallive_runner(c, [4, 9, 3, 0], runs, 449, seen))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len([r for r in runs if r[0] == "cache-prepare"]), 4)
+        self.assertEqual(seen, [False, False])                          # both final passes started without it
+        self.assertIn("final archive pass 1: the driver cache (449 MiB) is at the replay limit (448 MiB): set aside", out)
+        self.assertIn("final archive pass 2: the driver cache", out)
+        # the margin: 64 MiB below the limit counts as at the limit, more than that does not
+        drv = os.path.join(c.dir, "PPSA00001.bin")
+        with open(drv, "w") as f:
+            f.truncate((448 - cache.DRIVER_CACHE_ASIDE_MARGIN_MB) * 1048576)
+        self.assertEqual(cache.driver_cache_at_limit(c), (448 - cache.DRIVER_CACHE_ASIDE_MARGIN_MB, 448))
+        with open(drv, "w") as f:
+            f.truncate((448 - cache.DRIVER_CACHE_ASIDE_MARGIN_MB) * 1048576 - 1)
+        self.assertIsNone(cache.driver_cache_at_limit(c))
+        os.remove(drv); self.assertIsNone(cache.driver_cache_at_limit(c)); self.assertFalse(cache.driver_cache_aside_at_limit(c, "x"))
+
+    def test_finallive_driver_cache_under_the_limit_is_kept(self):
+        # v1.4.8 ASTRO (786 MB under 896 MiB), SAROS, Playroom: the final pass replays the kept records over the kept cache, as before
+        c = self.ctx(); os.makedirs(c.dir); self.env["NPS5_KK_LIBCACHE_BUILD"] = os.path.abspath(__file__); runs, seen = [], []
+        rc, out, err = self.run_main(["prepare", "PPSA00001", "--no-warm"], self.finallive_runner(c, [4, 9, 0], runs, 300, seen))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(seen, [True])
+        self.assertNotIn("set aside", out)
+
+    def test_finallive_heal_sets_an_at_limit_driver_cache_aside(self):
+        c = self.ctx(); self.env["NPS5_KK_LIBCACHE_BUILD"] = os.path.abspath(__file__); runs = []
+        self.assertEqual(self.run_main(["prepare", "PPSA00001", "--no-warm"], self.livefix_runner(c, [4, 0], runs))[0], 0)
+        lcd = os.path.join(c.dir, "kk-libcache"); open(lcd + "/msl/played.metal", "w").write("src")
+        drv = os.path.join(c.dir, "PPSA00001.bin")
+        with open(drv, "w") as f:
+            f.truncate(500 * 1048576)
+        runs.clear(); seen = []
+        inner = self.livefix_runner(c, [0], runs)
+        def runner(cmd, env=None, capture=False):
+            if not capture and cmd[0] != "bash":
+                seen.append(os.path.exists(drv))
+            return inner(cmd, env, capture)
+        rc, out, err = self.run_main(["heal", "PPSA00001"], runner)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(seen, [False])
+        self.assertIn("heal: archive pass 1: the driver cache (500 MiB) is at the replay limit (448 MiB): set aside", out)
+
     def test_run_libraries_reads_the_last_stats_line(self):
         d = tempfile.mkdtemp(dir=self.tmp)
         self.assertIsNone(cache.run_libraries(d))

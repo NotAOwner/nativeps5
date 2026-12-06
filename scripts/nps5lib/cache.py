@@ -1149,6 +1149,45 @@ FINAL_PASSES_MAX = 2
 JOURNAL_FORCE = ("KYTY_PIPELINE_JOURNAL_FORCE", "1")   # the archive pass rebuilds the player's journal records too, known or not
 
 
+# finallive (v1.4.9): the margin below the replay limit at which a replay pass still starts on the kept driver cache
+DRIVER_CACHE_ASIDE_MARGIN_MB = 64
+
+
+def driver_cache_at_limit(ctx):
+    """finallive (v1.4.9): -> (size MiB, limit MiB) when the driver cache <id>.bin is within DRIVER_CACHE_ASIDE_MARGIN_MB of the
+    replay limit (KYTY_PIPELINE_LIST_CACHE_LIMIT_MB, as prepare_words passes it) or over it, else None. Kyty's replay stops adding
+    to a driver cache whose data is over the limit (checked every 32 builds), so a replay pass that starts on such a cache builds
+    nothing: "1 built ... 4973 beyond the driver cache limit"."""
+    p = os.path.join(ctx.dir, "%s.bin" % ctx.tid)
+    try:
+        size = os.path.getsize(p)
+    except OSError:
+        return None
+    limit = int(replay_limit_mb(cache_opts(ctx.p), driver_cap_mb(ctx.environ)))
+    if size < (limit - DRIVER_CACHE_ASIDE_MARGIN_MB) * 1048576:
+        return None
+    return size // 1048576, limit
+
+
+def driver_cache_aside_at_limit(ctx, label, who="prepare"):
+    """finallive (v1.4.9): before a pass that must replay the whole list over a kept driver cache (the final archive passes, heal's
+    archive passes): a driver cache at the replay limit is removed, so the pass replays every record and rebuilds the pipelines of
+    the libraries that were compiled from source with their metallibs. A list whose driver cache crossed the limit (ASTRO BOT
+    01.019 with the foliage variants: 939.6 MB over 896 MiB, box 3 2026-12-06) left the final archive pass empty and the pipelines
+    archived from SOURCE libraries compiled live in game (a Sky Garden graphics pair, 72 ms). Under the limit nothing changes (the
+    pass replays the kept records as before). -> True when removed."""
+    at = driver_cache_at_limit(ctx)
+    if at is None:
+        return False
+    try:
+        os.remove(os.path.join(ctx.dir, "%s.bin" % ctx.tid))
+    except OSError:
+        return False
+    print("%s: %s: the driver cache (%d MiB) is at the replay limit (%d MiB): set aside, the pass replays the whole list "
+          "(the archive answers the rest)" % (who, label, at[0], at[1]), flush=True)
+    return True
+
+
 def keep1_driver_cache_aside(ctx):
     """gfxlive (v1.4.9): a pass 2 after a KEPT pass 1 (prepfast keep1) must replay the whole list, so that every pipeline with one of
     our generated Metal kernels / graphics pairs is built (and archived) under the progress card. Pass 1's driver cache <id>.bin is
@@ -1175,11 +1214,12 @@ def run_libraries(rd):
     return parse_check(run_logs(rd), [])["libraries"]
 
 
-def final_passes(rd, cmd, one_pass, build_libs, label, max_passes=FINAL_PASSES_MAX, first_libs=None):
+def final_passes(rd, cmd, one_pass, build_libs, label, max_passes=FINAL_PASSES_MAX, first_libs=None, before=None):
     """While the last pass in rd compiled libraries from source (KK `libraries N`, N > 0): build their metallibs, then one more
     prepare-mode pass of `cmd` (+ KYTY_PIPELINE_JOURNAL_FORCE=1) so the archive holds those pipelines built from the metallibs.
     At most max_passes. -> (rc, passes run). The library build is the caller's (build_libs). first_libs (prepresume): the count of the
-    pass before, recorded by an interrupted prepare (rd then holds the interrupted pass's log, not pass 2's)."""
+    pass before, recorded by an interrupted prepare (rd then holds the interrupted pass's log, not pass 2's). before(name): called
+    right before each pass (finallive: the driver cache at the replay limit is set aside)."""
     n, rc = 0, 0
     while n < max_passes:
         libs = first_libs if (n == 0 and first_libs is not None) else run_libraries(rd)
@@ -1189,6 +1229,8 @@ def final_passes(rd, cmd, one_pass, build_libs, label, max_passes=FINAL_PASSES_M
         n += 1
         print("prepare: %s %d: the last pass compiled %d libraries from source; their metallibs are built, the archive is rebuilt with them" % (
             label, n, libs), flush=True)
+        if before:
+            before("%s %d" % (label, n))
         rc = one_pass("%s %d" % (label, n), cmd + ["--env", "%s=%s" % JOURNAL_FORCE])
         if rc != 0:
             return rc, n
@@ -1614,7 +1656,8 @@ def _cmd_prepare(ctx, o, runner):
     if rc == 0 and kind == "full" and todo("final-done"):
         if final_pass_enabled(ctx.environ):
             first = int(st.get("p2libs", "0") or 0) if at in ("pass2-done",) else None
-            rc, nfinal = final_passes(rd, cmd2, one_pass, build_libs, "final archive pass", first_libs=first)
+            rc, nfinal = final_passes(rd, cmd2, one_pass, build_libs, "final archive pass", first_libs=first,
+                                      before=lambda name: driver_cache_aside_at_limit(ctx, name))
             passes += nfinal
             if nfinal:
                 nlib = build_libs()
@@ -1691,10 +1734,12 @@ def cmd_heal(ctx, o, runner):
 
     print("heal: %d shaders KK compiled from source have no metallib yet: building them (no window)" % n, flush=True)
     build_libs()
+    driver_cache_aside_at_limit(ctx, "archive pass 1", who="heal")
     rc = one_pass("archive pass 1", cmd + ["--env", "%s=%s" % JOURNAL_FORCE])
     passes = 1
     if rc == 0:
-        rc, extra = final_passes(rd, cmd, one_pass, build_libs, "archive pass", max_passes=FINAL_PASSES_MAX - 1)
+        rc, extra = final_passes(rd, cmd, one_pass, build_libs, "archive pass", max_passes=FINAL_PASSES_MAX - 1,
+                                 before=lambda name: driver_cache_aside_at_limit(ctx, name, who="heal"))
         passes += extra
     left = pending_lib_count(lcdir)
     if left:
