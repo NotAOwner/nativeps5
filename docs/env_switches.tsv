@@ -1874,6 +1874,8 @@ KYTY_SHADER_PREPARE_ALWAYS	nativeps5	scenes whose pipelines always belong to the
 KYTY_SHADER_VALIDATION_ASYNC	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_SHADER_WRITE_RETICK	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_SHADER_WRITE_RETICK	nativeps5		titles/kyty-preset.env
+KYTY_SHARPEN	kyty	`cas[:<0..1>]` (default off): contrast-adaptive sharpen of the output of the title's own temporal upscale pass, any render size; pipeline built at start-up and in every prepare run; `0` = off	src/graphics/host_gpu/renderer/sharpen.cpp
+KYTY_SHARPEN	ps5recomp	set by the 01.019 upscaling option gameres720 (cas:0.8)	pkg/emitter/patchstart_test.go
 KYTY_SHORT_F32_HELPERS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_SHORT_SLEEP_BLOCK	kyty		src/common/threads.cpp
 KYTY_SHUTDOWN_WAIT_MS	kyty		src/hybrid/kytyGpuBridge.cpp
@@ -2105,7 +2107,7 @@ NPS5_ASTRO_GI_PROBES_OFF	ps5recomp	ASTRO BOT EU 01.019 patch point gi_probes (lo
 NPS5_ASTRO_GODMODE	ps5recomp	cheat (opt-in, default off): `1` = invincible on ASTRO BOT 01.007 / 01.019 (hits are refused; falls and kill volumes still respawn). Also the in-game key - with NPS5_CHEAT_KEYS=1	profiles/patches/PPSA21564.json
 NPS5_ASTRO_REALTIME	nativeps5		tests/compare_env.sh
 NPS5_ASTRO_REALTIME	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
-NPS5_ASTRO_UPSCALING	ps5recomp	ASTRO BOT upscaling setting: off (native 1080p) | metalfx900 | metalfx720 (default since v1.0.3)	pkg/cli/settingsdialog_test.go
+NPS5_ASTRO_UPSCALING	ps5recomp	ASTRO BOT upscaling setting: off (native 1080p) | metalfx900 | metalfx720 | metalfx720t | gameres720 (01.019: game temporal upscale + KYTY_SHARPEN, default since v1.4.9; 01.007 keeps metalfx720)	pkg/cli/settingsdialog_test.go
 NPS5_AUDIO_CAPTURE	ps5recomp		pkg/runtime/modules/libSceAudioOut/nps5_audio_capture.c
 NPS5_AUDIO_NULL	nativeps5	`1` silent audio device; the default in run-title.sh	scripts/nps5lib/run.py
 NPS5_AUDIO_NULL	ps5recomp	`1` silent audio device; the default in run-title.sh	pkg/runtime/modules/libSceAudioOut/ps4_audioout.c
