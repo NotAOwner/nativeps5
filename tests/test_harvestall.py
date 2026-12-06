@@ -152,6 +152,32 @@ class T(unittest.TestCase):
         self.assertGreaterEqual(struct.unpack_from("<I", secs[4], 0)[0], 2018)    # permutations: none dropped
         self.assertIn(b"voxel_challenge_2", secs[2])                              # level tag of the session
 
+    def test_eu_list_has_the_1205_session_pipelines(self):
+        # v1.4.9: the 2026-12-05 USER sessions (GI probes off, foliage FAST 1 / STILL) recorded 10 pipelines the v1.4.8 list lacked, all on
+        # shaders the list already had: the 4 GI-off pipelines of the hub (GI probes off is the v1.4.9 default) and 6 more. The sessions'
+        # foliage variant programs (STILL / FAST, same code, other static key) are NOT in the list: Kyty's foliage prewarm builds them from
+        # games/PPSA21567/foliage.tsv, so the list keeps exactly the v1.4.8 shaders and permutations.
+        import shutil
+        import struct
+        p = os.path.join(HERE, "..", "games", "PPSA21567", "pipelines.kyplst")
+        if not os.path.isfile(p) or shutil.which("zstd") is None:
+            self.skipTest("no shipped list or no zstd")
+        with open(p, "rb") as f:
+            secs = H._sections(f.read())
+        raw, pos, keys = secs[5], 4, set()
+        for _ in range(struct.unpack_from("<I", raw, 0)[0]):
+            keys.add(struct.unpack_from("<Q", raw, pos)[0]); pos += 8
+            pos += 4 + 2 * struct.unpack_from("<I", raw, pos)[0]                      # levels
+            pos += 4 + 13 * struct.unpack_from("<I", raw, pos)[0]                     # stages: permutation, plain, bindings
+            pos += 4; pos += 4 + 4 * struct.unpack_from("<I", raw, pos)[0]            # snapshot words, words
+        self.assertEqual(pos, len(raw))
+        gioff = {0x3cc04c08c313b674, 0x9694ee73c58035f8, 0xc1fae28e0c402db3, 0xd52ed3d5aaefee75}
+        more = {0x24923106f358319b, 0xa526d69e2a519a42, 0x622578b44be73f82, 0x27cd45674fb7baa4, 0x883fe1045aee46ad, 0x7360ad6feed69930}
+        self.assertEqual(gioff - keys, set()); self.assertEqual(more - keys, set())
+        self.assertGreaterEqual(struct.unpack_from("<I", raw, 0)[0], 3552)  # pipeline records (a few share a key)
+        self.assertEqual(struct.unpack_from("<I", secs[3], 0)[0], 1763)    # no foliage variant shader records
+        self.assertEqual(struct.unpack_from("<I", secs[4], 0)[0], 2018)
+
     def test_bad_list(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "x")
