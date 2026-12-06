@@ -116,7 +116,13 @@ class AstroEUProfile(unittest.TestCase):
 
     # rows measured on 01.019 only (box 3); 01.007 keeps its own set
     EU_ONLY_ENV = {("MallocLargeCache=0", "gpu=kyty,ram<=16"),
-                   ("NPS5_PHYS_DTCLAMP_OBJ=all,a4502f90,a4502150,a454d6f0,a454cb30,a451d4c0,a109bb60", "-")}
+                   ("NPS5_PHYS_DTCLAMP_OBJ=all,a4502f90,a4502150,a454d6f0,a454cb30,a451d4c0,a109bb60", "-"),
+                   # v1.4.9 defaults measured on 01.019 only (bring-up changes stay config-gated): the foliage lever start state
+                   # (its table lists 01.019 programs), the gi_probes patch point and its live key (01.019 recomp table), shmem16
+                   ("KYTY_FOLIAGE_START=still=0,fast=1", "gpu=kyty"), ("NPS5_ASTRO_GI_PROBES_OFF=1", "-"),
+                   ("NPS5_PATCH_LIVE_KEY=gi_probes", "gpu=kyty"), ("NPS5_PATCH_LIVE_LABEL=GI", "gpu=kyty"),
+                   ("NPS5_PATCH_LIVE_INVERT=1", "gpu=kyty"), ("KYTY_DRIVER_CACHE_PERSIST_MAP=1", "gpu=kyty"),
+                   ("KK_SPIRV_COMPRESS=2", "gpu=kyty")}
     # each build's own object dt clamp selection (v1.4.8: 01.007 gets its recomp profile words on the nps5 run path too)
     JP_ONLY_ENV = {("NPS5_PHYS_DTCLAMP_OBJ=all", "-")}
 
