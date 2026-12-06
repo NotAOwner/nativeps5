@@ -47,6 +47,7 @@ env	KYTY_RUNTIME_IMAGES=1	gpu=kyty	4 compute kernels (3 software-RT BVH) read th
 env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the newest GPU family (as every Kyty title)
 env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up (default; never raised to make a scene pass); smaller Macs keep their own lower limit
 env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of the preset's counter-heap timestamps (refused by the env_forbidden row below)
+env	NPS5_RY_VP9_HOST=vt	-	the movies (VP9) decode in the VideoToolbox hardware decoder through the recomp VP9 host shims instead of the guest libvpx (needs the -mwaitx-pause translation, recomp c49bc19, = 2062c17 here: the guest barrier waits with MONITORX/MWAITX); ry_vp9a/b/c clean 180 s, probe + re-create per clip, the logo movie advances (ry_vp9c dumps)
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac
 
 # ---- Facts ----
