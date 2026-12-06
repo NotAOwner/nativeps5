@@ -80,8 +80,8 @@ in the first level (n=1 each, 95 s): 24.8 fps at 98 % game speed with MetalFX 72
 | Cmd+Shift+F | live frame-rate floor cycle; opt-in: `--env NPS5_FRAMERATE_HOTKEY=1` |
 | 4-9 | scenery keys; opt-in: `--scenery-keys on`. 4 help, 5 preset (balanced / performance), 6 flowers, 7 grass, 8 moss, 9 other |
 | 0, - | cheats (v1.4.8); opt-in: `--env KYTY_SCENE_KEYS=1 --env NPS5_CHEAT_KEYS=1`. 0 infinite jumps (hold Cross to keep climbing), - invincible ([keyboard.md](keyboard.md#opt-in-number-keys-all-off-by-default)) |
-| Shift+6 | GI probes on / off (v1.4.9; on by default, no switch needed). The game starts with them off ([v1.4.9 defaults](#v149-defaults-gi-probes-off-foliage-wind-level-1)) |
-| Shift+7, Shift+8 | foliage wind level (1 > 2 > 0) and STILL (v1.4.9); with `--scenery-keys on` |
+| Shift+6 | GI probes on / off (v1.5.0; on by default, no switch needed). The game starts with them off ([v1.5.0 defaults](#v150-defaults-gi-probes-off-foliage-wind-level-1)) |
+| Shift+7, Shift+8 | foliage wind level (1 > 2 > 0) and STILL (v1.5.0); with `--scenery-keys on` |
 
 The scenery keys change the level files, so **a change shows when you enter a level again** (back to the world map and
 in). Since v1.4.8 01.019 also ships instant per-draw rows for the flowers of four levels (key 6 acts on them at once there;
@@ -99,9 +99,13 @@ scripts/nps5 run PPSA21567 --play --flowers off
 changes. Measured on box 3 (M5 Pro, 540p, 0 live compiles, wall ms per frame): 47.4 -> 45.4 in one level, 46.0 -> 41.9 in
 another, game speed 98-105 %. The yellow flowers are gone; the rest looks the same. Kyty back end only; off by default.
 
-### v1.4.9 defaults: GI probes off, foliage wind level 1
+### v1.5.0: closer to the 30 fps goal (measured on an M5 Pro 16-core GPU, 24 GB)
 
-Two speed options are on by default for 01.019 since v1.4.9. Each has a key to compare it in play and a switch to turn it off.
+v1.5.0 against v1.4.8 on the same Mac, each with its own cold `nps5 cache prepare`; test rig `NPS5_RENDER=540` + a still pad script, the command processor's own wall time per frame, A-B-A order, one v1.5.0 run per level, 0 shaders compiled while playing in the v1.5.0 runs: **Sky Garden 47.15 / 47.20 -> 35.10 ms per frame (about 21.2 -> 28.5 fps)**, **the mana-tree level 50.7 / 51.3 -> 34.64 ms (about 19.6 -> 28.9 fps)**, footprint plateau about 1.4 GB lower. That brings these two levels close to the 30 fps goal (33.3 ms) on this Mac; it is a test-rig number (540p, standing still), not a promise for play. The gain comes from the foliage wind level 1 and GI-probes-off defaults below plus the memory work. **TODO (M4 Pro 20-core GPU, 24 GB): the same measurement with the player default settings (game's own temporal upscale + sharpen) is still to be taken; numbers will be added here.**
+
+### v1.5.0 defaults: GI probes off, foliage wind level 1
+
+Two speed options are on by default for 01.019 since v1.5.0. Each has a key to compare it in play and a switch to turn it off.
 
 - **Global-illumination probes off.** Indirect light is flatter (the probes' bounce light is gone); Sky Garden -3.5 ms per frame
   on an M4 Pro. Shift+6 switches the probes on and off in play (the message shows `GI: ON` / `GI: OFF`). Off for a whole
