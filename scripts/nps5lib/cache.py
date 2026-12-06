@@ -1149,6 +1149,22 @@ FINAL_PASSES_MAX = 2
 JOURNAL_FORCE = ("KYTY_PIPELINE_JOURNAL_FORCE", "1")   # the archive pass rebuilds the player's journal records too, known or not
 
 
+def keep1_driver_cache_aside(ctx):
+    """gfxlive (v1.4.9): a pass 2 after a KEPT pass 1 (prepfast keep1) must replay the whole list, so that every pipeline with one of
+    our generated Metal kernels / graphics pairs is built (and archived) under the progress card. Pass 1's driver cache <id>.bin is
+    kept with the directory, and on a full list it already sits at the replay's limit (7/8 of the cap): pass 2's replay stopped after
+    its first record ("1 built ... 5175 beyond the driver cache limit"), no graphics pair was compiled ("Metal graphics: 0 pairs
+    compiled") and every pipeline with a pair compiled live at its first draw in game (box 3 2026-12-06, a re-prepare whose pass 1
+    loaded every shader from the metallib store: 2 pipelines at the first Sky Garden pair override). The file is removed: pass 2
+    rebuilds it, the kept archive answers every stock pipeline, the programs file spares the translation. -> True when removed."""
+    p = os.path.join(ctx.dir, "%s.bin" % ctx.tid)
+    try:
+        os.remove(p)
+        return True
+    except OSError:
+        return False
+
+
 def final_pass_enabled(environ):
     """NPS5_PREPARE_FINAL_PASS: on unless set to 0 (v1.4.5 livefix; =0 is the old prepare: pass 2 is the last pass)."""
     return (environ.get("NPS5_PREPARE_FINAL_PASS") or "1") != "0"
@@ -1574,6 +1590,8 @@ def _cmd_prepare(ctx, o, runner):
         else:
             if keep1:
                 print("prepare: pass 1 loaded all %d shaders from metallibs; pass 2 only adds the generated kernels to the same cache" % nlib)
+                if keep1_driver_cache_aside(ctx):
+                    print("prepare: pass 1's driver cache is set aside: pass 2 replays the whole list (the kept archive answers the rest)", flush=True)
             else:
                 print("prepare: pass 1 done (%d metallibs); pass 2 re-prepares with them" % nlib)
                 fresh_dir(keep_libcache=True, keep_archive=collect)      # collect-only pass 1 built nothing from source: its archive is valid and stays

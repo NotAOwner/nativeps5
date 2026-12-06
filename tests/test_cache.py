@@ -819,6 +819,40 @@ class T(unittest.TestCase):
         self.run_main(["prepare", "PPSA00001", "--no-warm"], runner2)
         self.assertEqual(runs, ["cache-prepare", "cache-prepare"])
 
+    def test_gfxlive_kept_pass_1_sets_the_driver_cache_aside_for_pass_2(self):
+        # gfxlive (v1.4.9): pass 1 loaded every shader from the store (keep1) and our generated rows were written, so pass 2 runs to
+        # build their pipelines. Pass 1's driver cache sits at the replay limit on a full list (box 3: "1 built ... 5175 beyond the
+        # driver cache limit", 0 pairs compiled, live compiles in game): it is removed before pass 2; the archive and programs stay
+        c = self.ctx(); os.makedirs(c.dir)
+        self.env["NPS5_KK_LIBCACHE_BUILD"] = os.path.abspath(__file__)
+        store = c.root + ".metallib-store"; os.makedirs(store); open(store + "/k1.metallib", "w").write("m")
+        os.makedirs(c.p.dir, exist_ok=True); open(os.path.join(c.p.dir, cache.metalmod.LIST_NAME), "w").write("# keys\n")
+        drv, prog, arch = (os.path.join(c.dir, f) for f in ("PPSA00001.bin", "PPSA00001.programs.bin", "kk-archive"))
+        runs, seen = [], []
+        def runner(cmd, env=None, capture=False):
+            if capture: return 0, ""
+            if cmd[0] == "bash": return 0
+            runs.append(cmd[cmd.index("--tag") + 1])
+            if len(runs) == 1:
+                open(drv, "w").write("at the limit"); open(prog, "w").write("p"); os.makedirs(arch, exist_ok=True)
+            elif len(runs) == 2:
+                seen.append((os.path.exists(drv), os.path.exists(prog), os.path.isdir(arch), "KK_MSL_OVERRIDE_DIR=" in " ".join(cmd)))
+                open(drv, "w").write("rebuilt")
+            return 0
+        real = cache.metal_step
+        cache.metal_step = lambda c2, r, rd, logs=None, label="": dict(written=2, listed=2)
+        try:
+            rc, out, err = self.run_main(["prepare", "PPSA00001", "--no-warm"], runner)
+        finally:
+            cache.metal_step = real
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(runs[:2], ["cache-prepare", "cache-prepare"])
+        self.assertEqual(seen, [(False, True, True, True)])            # no driver cache, programs + archive kept, our rows on
+        self.assertIn("pass 2 only adds the generated kernels", out); self.assertIn("driver cache is set aside", out)
+        self.assertEqual(open(drv).read(), "rebuilt")
+        self.assertTrue(cache.keep1_driver_cache_aside(c)); self.assertFalse(os.path.exists(drv))
+        self.assertFalse(cache.keep1_driver_cache_aside(c))            # already gone: nothing to do
+
     # ---- prepfast (nxprep S1-S5): every switch off by default
     def prepfast_runner(self, c, log, msl_new=True):
         lcd = os.path.join(c.dir, "kk-libcache")
