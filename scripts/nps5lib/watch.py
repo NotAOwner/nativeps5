@@ -293,9 +293,26 @@ def judge_for(plan, environ=None, max_s=None):
 
 class Sources:
     """Polls the files a run writes: new stderr text, perf csv rows, the newest dumped frame. Cheap; each call is incremental."""
-    def __init__(self, err_path, run_dir):
+    def __init__(self, err_path, run_dir, times_log=None):
         self.err, self.dir = err_path, run_dir
+        self.times_log, self.times_pos, self.times_n = times_log, 0, 0     # KYTY_FRAME_TIMES_LOG: one line per presented frame
         self.pos, self.buf, self.seen_bmp, self.csv_n = 0, "", None, 0
+
+    def frame_times(self):
+        """Presented frames so far, counted from the frame-times log (incremental); None without a log. Frame dumps are capped
+        (KYTY_DUMP_FRAMES), so after the last dump this log is the only present signal left."""
+        if not self.times_log:
+            return None
+        try:
+            with open(self.times_log, "rb") as f:
+                f.seek(self.times_pos)
+                chunk = f.read()
+        except OSError:
+            return None
+        cut = chunk.rfind(b"\n") + 1                  # whole lines only
+        self.times_pos += cut
+        self.times_n += chunk[:cut].count(b"\n")
+        return self.times_n or None
 
     def lines(self):
         try:
@@ -365,6 +382,8 @@ def follow(pr, judge, src, now=time.time, sleep=time.sleep, poll=1.0, lsof=None,
         for ln in src.lines():
             judge.feed_line(age, ln)
         n = src.presents()
+        if n is None and hasattr(src, "frame_times"):
+            n = src.frame_times()
         if n is not None:
             judge.feed_present(age, n)
         pic = src.picture()

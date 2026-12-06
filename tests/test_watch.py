@@ -235,6 +235,46 @@ class FrameDumpProgress(unittest.TestCase):
         self.assertEqual(W.judge_for(plan).stall_fail, 30.0); self.assertTrue(W.judge_for(plan).stall_explicit)
 
 
+class FrameTimesLog(unittest.TestCase):
+    """v1.4.9 RC: frame dumps are capped at 6, so a scene:X+100 run whose marker came late was killed as EARLY_STALL 45 s after the
+    last dump although frames kept rendering. The frame-times log keeps the stall rule fed."""
+    class LogSrc(Src):
+        def __init__(self, clock, events, dumps_until, log_on):
+            Src.__init__(self, clock, events); self.du, self.log_on, self.n = dumps_until, log_on, 0
+        def picture(self):
+            n = int(self.clock[0] // 10)
+            if n != self.n and 5 <= self.clock[0] <= self.du: self.n = n; return (80.0, 0.2)
+            return None
+        def frame_times(self): return int(self.clock[0] * 30) if self.log_on and self.clock[0] >= 5 else None
+
+    def run_j(self, log_on):
+        clock = [0.0]
+        def sleep(s): clock[0] += s
+        pr = Child(clock, 10 ** 9)
+        j = Judge(180, "scene:hub+100", max_s=300)
+        r = W.follow(pr, j, self.LogSrc(clock, [(40, "[scene-open] hub t=1.0")], 85, log_on), now=lambda: clock[0], sleep=sleep)
+        return r[0], clock[0]
+
+    def test_log_keeps_run_alive_after_dumps_end(self):
+        v, t = self.run_j(True)
+        self.assertEqual(v, W.DONE, (v, t)); self.assertTrue(140 <= t <= 145, t)
+
+    def test_without_log_dump_only_run_stalls(self):
+        v, t = self.run_j(False)
+        self.assertEqual(v, W.STALL)
+
+    def test_sources_counts_whole_lines_incrementally(self):
+        with tempfile.TemporaryDirectory() as d:
+            lg = os.path.join(d, "frames.log")
+            s = W.Sources(os.path.join(d, "e"), d, lg)
+            self.assertIsNone(s.frame_times())
+            open(lg, "w").write("1,2\n3,4\n5,")
+            self.assertEqual(s.frame_times(), 2)
+            open(lg, "a").write("6\n7,8\n")
+            self.assertEqual(s.frame_times(), 4)
+            self.assertIsNone(W.Sources(os.path.join(d, "e"), d).frame_times())
+
+
 class Files(unittest.TestCase):
     def bmp(self, path, v, w=8, h=8):
         row = bytes([v, v, v]) * w

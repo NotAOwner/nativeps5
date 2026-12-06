@@ -1393,7 +1393,7 @@ def watch_run(plan, pr, err_path, environ):
     if environ.get("NPS5_WATCH", "1") == "0" or not hasattr(pr, "poll") or getattr(plan, "play", False):
         return None                                  # --play: a paused game or a dark scene is not a failed test
     w = _watch()
-    src = w.Sources(err_path, plan.run_dir)
+    src = w.Sources(err_path, plan.run_dir, plan.env.get("KYTY_FRAME_TIMES_LOG"))
     def cpu():
         r = subprocess.run(["ps", "-o", "cputime=", "-p", str(pr.pid)], capture_output=True, text=True).stdout.strip()
         try: return sum(float(x) * 60 ** i for i, x in enumerate(reversed(r.split(":"))))
