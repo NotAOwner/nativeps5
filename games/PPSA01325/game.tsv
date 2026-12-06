@@ -20,7 +20,8 @@ env	NPS5_GPU=kyty	gpu=kyty	back end selector word
 env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of the preset counter-heap timestamps (refused by the env_forbidden row below)
 env	KYTY_VRAM_BUDGET_MB=6144	gpu=kyty	GPU memory budget: the default was 10.4 GiB and the process reached the self memory limit of a 24 GB Mac after about 2.5 minutes (same value as PPSA21564 on a 24 GB Mac)
 env	KYTY_TEX_MIP_SKIP=2	gpu=kyty	large sampled textures start two levels down, as for PPSA21564
-env	KYTY_RT_BUDGET_GUARD=1	gpu=kyty	RT dispatches skipped while lanes exhaust the BVH node budget
+env	KYTY_RT_BUDGET_GUARD=0	gpu=kyty	off: with KYTY_RT_HW the RT kernels trace natively (the guard skips software-RT dispatches)
+env	KYTY_RT_HW=1	gpu=kyty	native hardware ray tracing (Metal ray queries through KosmicKrisp) in place of the software BVH walk: Playroom Labo needs it
 env	NPS5_KYTY_ALIAS_TRIM_MS=1000	gpu=kyty	alias views no longer count twice in the footprint (Untagged guest memory reached 9.7 GB at the first level load)
 env	KYTY_TEXTURE_RESIDENT_TRIM=1	gpu=kyty	memory; the texture mip skip above needs it
 env	KYTY_FOOTPRINT_GOVERNOR=1	gpu=kyty	above 86 % of the self memory limit the GC budget is scaled down so stale resources go before the exit-86 guard; the limit itself is not raised

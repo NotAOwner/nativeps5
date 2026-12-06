@@ -1,0 +1,1585 @@
+From 2d2c0c04c7e825632842a1e21cb5ed446046d18c Mon Sep 17 00:00:00 2001
+From: computerguy526 <355510486+computerguy526@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 09:47:18 -0600
+Subject: [PATCH] kosmickrisp: VK_KHR_acceleration_structure and
+ VK_KHR_ray_query on Metal
+
+Hardware ray tracing for Vulkan applications, backed by Metal's
+MTLAccelerationStructure (Apple GPU family 9 and later, off with
+KK_RAYTRACING=0).
+
+Shaders: SPIR-V ray queries reach NIR as rq_* intrinsics on ray_query
+variables. msl_nir_lower_ray_queries numbers the variables and turns the
+derefs into flat query indices; nir_to_msl declares one
+intersection_query<instancing, triangle_data> per index and emits reset
+(with the ray flags as intersection_params), next, commit, abort and the
+committed/candidate getters. The acceleration structure descriptor holds the
+Metal resource id and the shader reads the instance_acceleration_structure
+from its address, like textures.
+
+Driver: structures are Metal objects (the application's buffer is only an
+identity); their device address is the address of a 16-byte slot in a device
+table that holds the resource id. Builds run on the Metal 4 compute encoder
+with the application's device addresses (triangle geometry: float3/float2/
+half/snorm16 vertices, 16/32 bit or no indices, optional transform). Top-level
+builds read instances in the Vulkan layout, which a small NIR kernel converts
+on the GPU to Metal's indirect instance descriptors (row-major matrices).
+
+Not supported yet: AABB geometry, updates (built again), compaction, copies,
+host builds, arrays of instance pointers.
+
+tests/raytracing/ holds a Vulkan ray query test (two instances, indexed and
+non-indexed geometry, custom indices, miss, opaque and non-opaque queries).
+
+Generated-by: LLM
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ src/kosmickrisp/bridge/meson.build            |   2 +
+ src/kosmickrisp/bridge/mtl_accel.h            |  66 ++++
+ src/kosmickrisp/bridge/mtl_accel.m            | 149 ++++++++
+ src/kosmickrisp/bridge/mtl_bridge.h           |   1 +
+ src/kosmickrisp/bridge/stubs/mtl_accel.c      |  27 ++
+ src/kosmickrisp/compiler/meson.build          |   1 +
+ .../compiler/msl_nir_lower_ray_query.c        | 124 +++++++
+ src/kosmickrisp/compiler/msl_private.h        |   4 +
+ src/kosmickrisp/compiler/msl_type_inference.c |  43 +++
+ src/kosmickrisp/compiler/nir_to_msl.c         | 183 ++++++++++
+ src/kosmickrisp/vulkan/kk_accel.c             | 326 ++++++++++++++++++
+ src/kosmickrisp/vulkan/kk_accel.h             |  32 ++
+ src/kosmickrisp/vulkan/kk_cmd_buffer.h        |   4 +
+ src/kosmickrisp/vulkan/kk_cmd_meta.c          | 151 ++++++++
+ src/kosmickrisp/vulkan/kk_descriptor_set.c    |  27 ++
+ .../vulkan/kk_descriptor_set_layout.c         |   5 +
+ src/kosmickrisp/vulkan/kk_device.c            |   4 +
+ src/kosmickrisp/vulkan/kk_device.h            |  10 +
+ .../vulkan/kk_nir_lower_descriptors.c         |  10 +
+ src/kosmickrisp/vulkan/kk_physical_device.c   |  22 ++
+ src/kosmickrisp/vulkan/kk_physical_device.h   |   2 +
+ src/kosmickrisp/vulkan/meson.build            |   1 +
+ 22 files changed, 1194 insertions(+)
+ create mode 100644 src/kosmickrisp/bridge/mtl_accel.h
+ create mode 100644 src/kosmickrisp/bridge/mtl_accel.m
+ create mode 100644 src/kosmickrisp/bridge/stubs/mtl_accel.c
+ create mode 100644 src/kosmickrisp/compiler/msl_nir_lower_ray_query.c
+ create mode 100644 src/kosmickrisp/vulkan/kk_accel.c
+ create mode 100644 src/kosmickrisp/vulkan/kk_accel.h
+
+diff --git a/src/kosmickrisp/bridge/meson.build b/src/kosmickrisp/bridge/meson.build
+index 62ea229..8382ce3 100644
+--- a/src/kosmickrisp/bridge/meson.build
++++ b/src/kosmickrisp/bridge/meson.build
+@@ -10,6 +10,7 @@ mtl_bridge_files = files(
+ 
+ if host_machine.system() == 'darwin'
+   mtl_bridge_files += files(
++    'mtl_accel.m',
+     'mtl_argument_table.m',
+     'mtl_bridge.m',
+     'mtl_buffer.m',
+@@ -29,6 +30,7 @@ if host_machine.system() == 'darwin'
+   )
+ else
+   mtl_bridge_files += files(
++    'stubs/mtl_accel.c',
+     'stubs/mtl_argument_table.c',
+     'stubs/mtl_bridge.c',
+     'stubs/mtl_buffer.c',
+diff --git a/src/kosmickrisp/bridge/mtl_accel.h b/src/kosmickrisp/bridge/mtl_accel.h
+new file mode 100644
+index 0000000..7fc76c8
+--- /dev/null
++++ b/src/kosmickrisp/bridge/mtl_accel.h
+@@ -0,0 +1,66 @@
++/*
++ * nps5: hardware ray tracing bridge (MTLAccelerationStructure, Metal 4 builds).
++ * SPDX-License-Identifier: MIT
++ */
++
++#ifndef MTL_ACCEL_H
++#define MTL_ACCEL_H 1
++
++#include "mtl_types.h"
++
++#include <stdbool.h>
++#include <stdint.h>
++
++typedef void mtl_accel;
++
++/* Triangle geometry of a bottom-level build (device addresses). */
++struct mtl_rt_triangles {
++   uint64_t vertex_addr;
++   uint64_t vertex_len;
++   uint32_t vertex_stride;
++   uint32_t vertex_format; /* enum mtl_rt_vertex_format */
++   uint64_t index_addr;    /* 0 = no index buffer */
++   uint64_t index_len;
++   uint32_t index_type; /* 0 = uint16, 1 = uint32 */
++   uint32_t triangle_count;
++   uint64_t transform_addr; /* 0 = none; a row-major 3x4 float matrix */
++   bool opaque;
++   bool allow_duplicate_any_hit;
++};
++
++enum mtl_rt_vertex_format {
++   MTL_RT_VERTEX_FLOAT3 = 0,
++   MTL_RT_VERTEX_FLOAT2 = 1,
++   MTL_RT_VERTEX_HALF4 = 2,
++   MTL_RT_VERTEX_HALF2 = 3,
++   MTL_RT_VERTEX_SHORT4_NORM = 4,
++   MTL_RT_VERTEX_SHORT2_NORM = 5,
++};
++
++bool mtl_device_supports_raytracing(mtl_device *dev);
++
++/* size queries; geometry buffers' addresses are ignored */
++void mtl_rt_blas_sizes(mtl_device *dev, const struct mtl_rt_triangles *tris,
++                       uint32_t count, uint64_t *accel_size,
++                       uint64_t *scratch_size);
++void mtl_rt_tlas_sizes(mtl_device *dev, uint32_t instance_count,
++                       uint64_t *accel_size, uint64_t *scratch_size);
++
++mtl_accel *mtl_rt_new_accel(mtl_device *dev, uint64_t size);
++uint64_t mtl_rt_accel_resource_id(mtl_accel *accel);
++
++void mtl_rt_encode_build_blas(mtl_compute_encoder *enc, mtl_accel *accel,
++                              const struct mtl_rt_triangles *tris,
++                              uint32_t count, uint64_t scratch_addr,
++                              uint64_t scratch_len);
++/* Instance records: MTLIndirectAccelerationStructureInstanceDescriptor, row-major matrices */
++void mtl_rt_encode_build_tlas(mtl_compute_encoder *enc, mtl_accel *accel,
++                              uint64_t instance_addr, uint32_t instance_count,
++                              uint64_t scratch_addr, uint64_t scratch_len);
++
++/* device-visible barrier between encoder stages (enum mtl_stages masks) */
++void mtl_rt_barrier(mtl_compute_encoder *enc, uint32_t after_stages, uint32_t before_stages);
++
++#define MTL_RT_INSTANCE_STRIDE 72u
++
++#endif /* MTL_ACCEL_H */
+diff --git a/src/kosmickrisp/bridge/mtl_accel.m b/src/kosmickrisp/bridge/mtl_accel.m
+new file mode 100644
+index 0000000..dbf25a6
+--- /dev/null
++++ b/src/kosmickrisp/bridge/mtl_accel.m
+@@ -0,0 +1,149 @@
++/*
++ * nps5: hardware ray tracing bridge (MTLAccelerationStructure, Metal 4 builds).
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "mtl_accel.h"
++
++#include <Metal/Metal.h>
++
++static MTLAttributeFormat
++vertex_format(uint32_t f)
++{
++   switch (f) {
++   case MTL_RT_VERTEX_FLOAT2: return MTLAttributeFormatFloat2;
++   case MTL_RT_VERTEX_HALF4: return MTLAttributeFormatHalf4;
++   case MTL_RT_VERTEX_HALF2: return MTLAttributeFormatHalf2;
++   case MTL_RT_VERTEX_SHORT4_NORM: return MTLAttributeFormatShort4Normalized;
++   case MTL_RT_VERTEX_SHORT2_NORM: return MTLAttributeFormatShort2Normalized;
++   default: return MTLAttributeFormatFloat3;
++   }
++}
++
++static MTL4PrimitiveAccelerationStructureDescriptor *
++blas_descriptor(const struct mtl_rt_triangles *tris, uint32_t count)
++{
++   NSMutableArray *geoms = [NSMutableArray arrayWithCapacity:count];
++   for (uint32_t i = 0; i < count; i++) {
++      MTL4AccelerationStructureTriangleGeometryDescriptor *g =
++         [[MTL4AccelerationStructureTriangleGeometryDescriptor alloc] init];
++      g.vertexBuffer = (MTL4BufferRange){tris[i].vertex_addr, tris[i].vertex_len};
++      g.vertexFormat = vertex_format(tris[i].vertex_format);
++      g.vertexStride = tris[i].vertex_stride;
++      if (tris[i].index_addr) {
++         g.indexBuffer = (MTL4BufferRange){tris[i].index_addr, tris[i].index_len};
++         g.indexType = tris[i].index_type ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
++      }
++      g.triangleCount = tris[i].triangle_count;
++      if (tris[i].transform_addr) {
++         g.transformationMatrixBuffer = (MTL4BufferRange){tris[i].transform_addr, 48};
++         g.transformationMatrixLayout = MTLMatrixLayoutRowMajor;
++      }
++      g.opaque = tris[i].opaque;
++      g.allowDuplicateIntersectionFunctionInvocation = tris[i].allow_duplicate_any_hit;
++      [geoms addObject:g];
++      [g release];
++   }
++   MTL4PrimitiveAccelerationStructureDescriptor *d =
++      [[MTL4PrimitiveAccelerationStructureDescriptor alloc] init];
++   d.geometryDescriptors = geoms;
++   return [d autorelease];
++}
++
++static MTL4InstanceAccelerationStructureDescriptor *
++tlas_descriptor(uint64_t instance_addr, uint32_t count)
++{
++   MTL4InstanceAccelerationStructureDescriptor *d =
++      [[MTL4InstanceAccelerationStructureDescriptor alloc] init];
++   d.instanceDescriptorBuffer = (MTL4BufferRange){
++      instance_addr, (uint64_t)count * MTL_RT_INSTANCE_STRIDE};
++   d.instanceDescriptorStride = MTL_RT_INSTANCE_STRIDE;
++   d.instanceCount = count;
++   d.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeIndirect;
++   d.instanceTransformationMatrixLayout = MTLMatrixLayoutRowMajor;
++   return [d autorelease];
++}
++
++bool
++mtl_device_supports_raytracing(mtl_device *dev)
++{
++   @autoreleasepool {
++      return ((id<MTLDevice>)dev).supportsRaytracing;
++   }
++}
++
++void
++mtl_rt_blas_sizes(mtl_device *dev, const struct mtl_rt_triangles *tris,
++                  uint32_t count, uint64_t *accel_size, uint64_t *scratch_size)
++{
++   @autoreleasepool {
++      MTLAccelerationStructureSizes s = [(id<MTLDevice>)dev
++         accelerationStructureSizesWithDescriptor:blas_descriptor(tris, count)];
++      *accel_size = s.accelerationStructureSize;
++      *scratch_size = s.buildScratchBufferSize;
++   }
++}
++
++void
++mtl_rt_tlas_sizes(mtl_device *dev, uint32_t instance_count, uint64_t *accel_size,
++                  uint64_t *scratch_size)
++{
++   @autoreleasepool {
++      MTLAccelerationStructureSizes s = [(id<MTLDevice>)dev
++         accelerationStructureSizesWithDescriptor:tlas_descriptor(0, instance_count)];
++      *accel_size = s.accelerationStructureSize;
++      *scratch_size = s.buildScratchBufferSize;
++   }
++}
++
++mtl_accel *
++mtl_rt_new_accel(mtl_device *dev, uint64_t size)
++{
++   @autoreleasepool {
++      return [[(id<MTLDevice>)dev newAccelerationStructureWithSize:size] retain];
++   }
++}
++
++uint64_t
++mtl_rt_accel_resource_id(mtl_accel *accel)
++{
++   id<MTLAccelerationStructure> a = (id<MTLAccelerationStructure>)accel;
++   MTLResourceID id_ = a.gpuResourceID;
++   return id_._impl;
++}
++
++void
++mtl_rt_encode_build_blas(mtl_compute_encoder *enc, mtl_accel *accel,
++                         const struct mtl_rt_triangles *tris, uint32_t count,
++                         uint64_t scratch_addr, uint64_t scratch_len)
++{
++   @autoreleasepool {
++      [(id<MTL4ComputeCommandEncoder>)enc
++         buildAccelerationStructure:(id<MTLAccelerationStructure>)accel
++                         descriptor:blas_descriptor(tris, count)
++                      scratchBuffer:(MTL4BufferRange){scratch_addr, scratch_len}];
++   }
++}
++
++void
++mtl_rt_encode_build_tlas(mtl_compute_encoder *enc, mtl_accel *accel,
++                         uint64_t instance_addr, uint32_t instance_count,
++                         uint64_t scratch_addr, uint64_t scratch_len)
++{
++   @autoreleasepool {
++      [(id<MTL4ComputeCommandEncoder>)enc
++         buildAccelerationStructure:(id<MTLAccelerationStructure>)accel
++                         descriptor:tlas_descriptor(instance_addr, instance_count)
++                      scratchBuffer:(MTL4BufferRange){scratch_addr, scratch_len}];
++   }
++}
++
++void
++mtl_rt_barrier(mtl_compute_encoder *enc, uint32_t after_stages, uint32_t before_stages)
++{
++   @autoreleasepool {
++      [(id<MTL4CommandEncoder>)enc barrierAfterEncoderStages:(MTLStages)after_stages
++                                         beforeEncoderStages:(MTLStages)before_stages
++                                           visibilityOptions:MTL4VisibilityOptionDevice];
++   }
++}
+diff --git a/src/kosmickrisp/bridge/mtl_bridge.h b/src/kosmickrisp/bridge/mtl_bridge.h
+index 2e5f83e..1f959a9 100644
+--- a/src/kosmickrisp/bridge/mtl_bridge.h
++++ b/src/kosmickrisp/bridge/mtl_bridge.h
+@@ -21,6 +21,7 @@
+ 
+ #include "mtl_types.h"
+ 
++#include "mtl_accel.h"
+ #include "mtl_argument_table.h"
+ #include "mtl_buffer.h"
+ #include "mtl_command_buffer.h"
+diff --git a/src/kosmickrisp/bridge/stubs/mtl_accel.c b/src/kosmickrisp/bridge/stubs/mtl_accel.c
+new file mode 100644
+index 0000000..6518c6e
+--- /dev/null
++++ b/src/kosmickrisp/bridge/stubs/mtl_accel.c
+@@ -0,0 +1,27 @@
++/*
++ * nps5: hardware ray tracing bridge stubs (non-Apple hosts).
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "mtl_accel.h"
++
++bool mtl_device_supports_raytracing(mtl_device *dev) { return false; }
++void mtl_rt_blas_sizes(mtl_device *dev, const struct mtl_rt_triangles *tris,
++                       uint32_t count, uint64_t *accel_size, uint64_t *scratch_size)
++{
++   *accel_size = *scratch_size = 0;
++}
++void mtl_rt_tlas_sizes(mtl_device *dev, uint32_t instance_count,
++                       uint64_t *accel_size, uint64_t *scratch_size)
++{
++   *accel_size = *scratch_size = 0;
++}
++mtl_accel *mtl_rt_new_accel(mtl_device *dev, uint64_t size) { return NULL; }
++uint64_t mtl_rt_accel_resource_id(mtl_accel *accel) { return 0; }
++void mtl_rt_encode_build_blas(mtl_compute_encoder *enc, mtl_accel *accel,
++                              const struct mtl_rt_triangles *tris, uint32_t count,
++                              uint64_t scratch_addr, uint64_t scratch_len) {}
++void mtl_rt_encode_build_tlas(mtl_compute_encoder *enc, mtl_accel *accel,
++                              uint64_t instance_addr, uint32_t instance_count,
++                              uint64_t scratch_addr, uint64_t scratch_len) {}
++void mtl_rt_barrier(mtl_compute_encoder *enc, uint32_t after_stages, uint32_t before_stages) {}
+diff --git a/src/kosmickrisp/compiler/meson.build b/src/kosmickrisp/compiler/meson.build
+index 8568b1b..266aa42 100644
+--- a/src/kosmickrisp/compiler/meson.build
++++ b/src/kosmickrisp/compiler/meson.build
+@@ -11,6 +11,7 @@ libmsl_compiler_files = files(
+     'msl_nir_lower_common.c',
+     'msl_nir_lower_input_attachments.c',
+     'msl_nir_lower_mesh.c',
++    'msl_nir_lower_ray_query.c',
+     'msl_nir_lower_subgroups.c',
+ )
+ 
+diff --git a/src/kosmickrisp/compiler/msl_nir_lower_ray_query.c b/src/kosmickrisp/compiler/msl_nir_lower_ray_query.c
+new file mode 100644
+index 0000000..d53e4a8
+--- /dev/null
++++ b/src/kosmickrisp/compiler/msl_nir_lower_ray_query.c
+@@ -0,0 +1,124 @@
++/*
++ * nps5: ray queries for the KosmicKrisp MSL back end.
++ *
++ * SPIR-V ray queries reach NIR as rq_* intrinsics whose first source is a
++ * deref of a variable of the opaque ray_query type. The MSL back end has no
++ * derefs, so this pass numbers every ray query variable (array elements
++ * included) and replaces that source by the flat 32-bit query index. The
++ * back end declares one intersection_query per index. The variables are
++ * deleted; nir->info.ray_queries keeps their count.
++ *
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "msl_private.h"
++#include "nir_to_msl.h"
++#include "nir.h"
++#include "nir_builder.h"
++
++struct rq_var {
++   nir_variable *var;
++   unsigned base;
++};
++
++static bool
++is_rq_intrin(const nir_intrinsic_instr *intrin)
++{
++   switch (intrin->intrinsic) {
++   case nir_intrinsic_rq_initialize:
++   case nir_intrinsic_rq_terminate:
++   case nir_intrinsic_rq_proceed:
++   case nir_intrinsic_rq_generate_intersection:
++   case nir_intrinsic_rq_confirm_intersection:
++   case nir_intrinsic_rq_load:
++      return true;
++   default:
++      return false;
++   }
++}
++
++static bool
++var_is_ray_query(const nir_variable *var)
++{
++   return var->data.ray_query;
++}
++
++/* The flat index of the query a deref chain names, or NULL. */
++static nir_def *
++flat_index(nir_builder *b, nir_deref_instr *deref, const struct rq_var *vars,
++           unsigned count)
++{
++   if (deref->deref_type == nir_deref_type_var) {
++      for (unsigned i = 0; i < count; i++) {
++         if (vars[i].var == deref->var)
++            return nir_imm_int(b, vars[i].base);
++      }
++      return NULL;
++   }
++   if (deref->deref_type != nir_deref_type_array)
++      return NULL;
++   nir_deref_instr *parent = nir_deref_instr_parent(deref);
++   if (!parent)
++      return NULL;
++   nir_def *base = flat_index(b, parent, vars, count);
++   if (!base)
++      return NULL;
++   /* queries per element of the array */
++   const unsigned stride = glsl_get_aoa_size(deref->type) ? glsl_get_aoa_size(deref->type) : 1;
++   nir_def *idx = nir_u2u32(b, deref->arr.index.ssa);
++   return nir_iadd(b, base, nir_imul_imm(b, idx, stride));
++}
++
++bool
++msl_nir_lower_ray_queries(nir_shader *nir)
++{
++   nir_function_impl *impl = nir_shader_get_entrypoint(nir);
++   unsigned total = 0, count = 0;
++   nir_foreach_function_temp_variable(var, impl) {
++      if (var_is_ray_query(var))
++         count++;
++   }
++   if (!count)
++      return false;
++
++   struct rq_var *vars = calloc(count, sizeof(*vars));
++   unsigned n = 0;
++   nir_foreach_function_temp_variable(var, impl) {
++      if (!var_is_ray_query(var))
++         continue;
++      const unsigned elems = glsl_type_is_array(var->type) ? glsl_get_aoa_size(var->type) : 1;
++      vars[n].var = var;
++      vars[n].base = total;
++      total += elems;
++      n++;
++   }
++
++   bool progress = false;
++   nir_builder b = nir_builder_create(impl);
++   nir_foreach_block(block, impl) {
++      nir_foreach_instr(instr, block) {
++         if (instr->type != nir_instr_type_intrinsic)
++            continue;
++         nir_intrinsic_instr *intrin = nir_instr_as_intrinsic(instr);
++         if (!is_rq_intrin(intrin) || !nir_def_is_deref(intrin->src[0].ssa))
++            continue;
++         b.cursor = nir_before_instr(instr);
++         nir_def *idx = flat_index(&b, nir_def_as_deref(intrin->src[0].ssa), vars, n);
++         if (!idx)
++            continue;
++         nir_src_rewrite(&intrin->src[0], idx);
++         progress = true;
++      }
++   }
++
++   if (progress) {
++      nir_opt_dce(nir);
++      /* the derefs are dead now; drop the variables */
++      for (unsigned i = 0; i < n; i++)
++         exec_node_remove(&vars[i].var->node);
++      nir->info.ray_queries = total;
++      nir_progress(true, impl, nir_metadata_none);
++   }
++   free(vars);
++   return progress;
++}
+diff --git a/src/kosmickrisp/compiler/msl_private.h b/src/kosmickrisp/compiler/msl_private.h
+index d24a0b1..e2e412a 100644
+--- a/src/kosmickrisp/compiler/msl_private.h
++++ b/src/kosmickrisp/compiler/msl_private.h
+@@ -33,6 +33,8 @@ struct nir_to_msl_ctx {
+    /* The shader has plain (non-atomic) stores to device memory */
+    bool has_device_stores;
+    bool uses_per_draw_data;
++   /* nps5: number of ray queries (intersection_query kk_rq[]) */
++   unsigned rq_count;
+    /* Math mode of the open pragma block (KK_MSL_OPT_GROUP_PRAGMA) or NULL */
+    const char *open_math_mode;
+    /* nps5 loopcap: budget (0 = no guard in this shader) and its loop sites */
+@@ -103,5 +105,7 @@ bool msl_def_is_sampler(struct nir_to_msl_ctx *ctx, nir_def *def);
+ bool msl_def_is_texture(struct nir_to_msl_ctx *ctx, nir_def *def);
+ 
+ void msl_nir_lower_subgroups(nir_shader *nir, uint32_t msl_opt);
++/* nps5: ray_query variables -> flat query indices (msl_nir_lower_ray_query.c) */
++bool msl_nir_lower_ray_queries(nir_shader *nir);
+ 
+ bool msl_nir_lower_algebraic_late(nir_shader *shader);
+diff --git a/src/kosmickrisp/compiler/msl_type_inference.c b/src/kosmickrisp/compiler/msl_type_inference.c
+index f0bbd9b..f5a0bbc 100644
+--- a/src/kosmickrisp/compiler/msl_type_inference.c
++++ b/src/kosmickrisp/compiler/msl_type_inference.c
+@@ -403,6 +403,49 @@ infer_types_from_intrinsic(struct hash_table *types, nir_intrinsic_instr *instr)
+       set_type(types, &instr->def, TYPE_TEXTURE);
+       set_type(types, &instr->src[0], TYPE_UINT);
+       break;
++   case nir_intrinsic_rq_initialize:
++      set_type(types, &instr->src[0], TYPE_UINT);
++      set_type(types, &instr->src[1], TYPE_UINT);
++      set_type(types, &instr->src[2], TYPE_UINT);
++      set_type(types, &instr->src[3], TYPE_UINT);
++      set_type(types, &instr->src[4], TYPE_FLOAT);
++      set_type(types, &instr->src[5], TYPE_FLOAT);
++      set_type(types, &instr->src[6], TYPE_FLOAT);
++      set_type(types, &instr->src[7], TYPE_FLOAT);
++      break;
++   case nir_intrinsic_rq_terminate:
++   case nir_intrinsic_rq_confirm_intersection:
++      set_type(types, &instr->src[0], TYPE_UINT);
++      break;
++   case nir_intrinsic_rq_generate_intersection:
++      set_type(types, &instr->src[0], TYPE_UINT);
++      set_type(types, &instr->src[1], TYPE_FLOAT);
++      break;
++   case nir_intrinsic_rq_proceed:
++      set_type(types, &instr->src[0], TYPE_UINT);
++      set_type(types, &instr->def, TYPE_BOOL);
++      break;
++   case nir_intrinsic_rq_load:
++      set_type(types, &instr->src[0], TYPE_UINT);
++      switch ((nir_ray_query_value)nir_intrinsic_ray_query_value(instr)) {
++      case nir_ray_query_value_intersection_type:
++      case nir_ray_query_value_intersection_instance_custom_index:
++      case nir_ray_query_value_intersection_instance_id:
++      case nir_ray_query_value_intersection_instance_sbt_index:
++      case nir_ray_query_value_intersection_geometry_index:
++      case nir_ray_query_value_intersection_primitive_index:
++      case nir_ray_query_value_flags:
++         set_type(types, &instr->def, TYPE_UINT);
++         break;
++      case nir_ray_query_value_intersection_front_face:
++      case nir_ray_query_value_intersection_candidate_aabb_opaque:
++         set_type(types, &instr->def, TYPE_BOOL);
++         break;
++      default:
++         set_type(types, &instr->def, TYPE_FLOAT);
++         break;
++      }
++      break;
+    case nir_intrinsic_load_sampler_handle_kk:
+       set_type(types, &instr->def, TYPE_SAMPLER);
+       break;
+diff --git a/src/kosmickrisp/compiler/nir_to_msl.c b/src/kosmickrisp/compiler/nir_to_msl.c
+index ae44011..39fff0a 100644
+--- a/src/kosmickrisp/compiler/nir_to_msl.c
++++ b/src/kosmickrisp/compiler/nir_to_msl.c
+@@ -1342,6 +1342,141 @@ global_access_qualifier(struct nir_to_msl_ctx *ctx,
+    return access & ACCESS_COHERENT ? "coherent device" : "device";
+ }
+ 
++/* nps5: ray queries (msl_nir_lower_ray_query.c numbers the queries; one
++ * intersection_query per index lives in kk_rq[]). */
++static void
++rq_ref(struct nir_to_msl_ctx *ctx, nir_src *idx)
++{
++   P(ctx, "kk_rq[");
++   src_to_msl(ctx, idx);
++   P(ctx, "]");
++}
++
++static void
++rq_initialize_to_msl(struct nir_to_msl_ctx *ctx, nir_intrinsic_instr *instr)
++{
++   P_IND(ctx, "{\n");
++   ctx->indentlevel++;
++   P_IND(ctx, "ray kk_ray;\n");
++   P_IND(ctx, "kk_ray.origin = ");
++   src_to_msl(ctx, &instr->src[4]);
++   P(ctx, ";\n");
++   P_IND(ctx, "kk_ray.direction = ");
++   src_to_msl(ctx, &instr->src[6]);
++   P(ctx, ";\n");
++   P_IND(ctx, "kk_ray.min_distance = ");
++   src_to_msl(ctx, &instr->src[5]);
++   P(ctx, ";\n");
++   P_IND(ctx, "kk_ray.max_distance = ");
++   src_to_msl(ctx, &instr->src[7]);
++   P(ctx, ";\n");
++   P_IND(ctx, "uint kk_rf = ");
++   src_to_msl(ctx, &instr->src[2]);
++   P(ctx, ";\n");
++   P_IND(ctx, "intersection_params kk_ip;\n");
++   P_IND(ctx, "kk_ip.set_triangle_front_facing_winding(winding::counterclockwise);\n");
++   P_IND(ctx, "if (kk_rf & 1u) kk_ip.force_opacity(forced_opacity::opaque);\n");
++   P_IND(ctx, "if (kk_rf & 2u) kk_ip.force_opacity(forced_opacity::non_opaque);\n");
++   P_IND(ctx, "if (kk_rf & 4u) kk_ip.accept_any_intersection(true);\n");
++   P_IND(ctx, "if (kk_rf & 16u) kk_ip.set_triangle_cull_mode(triangle_cull_mode::back);\n");
++   P_IND(ctx, "if (kk_rf & 32u) kk_ip.set_triangle_cull_mode(triangle_cull_mode::front);\n");
++   P_IND(ctx, "if (kk_rf & 64u) kk_ip.set_opacity_cull_mode(opacity_cull_mode::opaque);\n");
++   P_IND(ctx, "if (kk_rf & 128u) kk_ip.set_opacity_cull_mode(opacity_cull_mode::non_opaque);\n");
++   /* Only triangle_data queries exist: bounding boxes are never reported. */
++   P_IND(ctx, "kk_ip.assume_geometry_type(geometry_type::triangle);\n");
++   P_IND(ctx, "");
++   rq_ref(ctx, &instr->src[0]);
++   P(ctx, ".reset(kk_ray, *(constant instance_acceleration_structure *)");
++   src_to_msl(ctx, &instr->src[1]);
++   P(ctx, ", ");
++   src_to_msl(ctx, &instr->src[3]);
++   P(ctx, ", kk_ip);\n");
++   ctx->indentlevel--;
++   P_IND(ctx, "}\n");
++}
++
++static void
++rq_load_to_msl(struct nir_to_msl_ctx *ctx, nir_intrinsic_instr *instr)
++{
++   const bool committed = nir_intrinsic_committed(instr);
++   const char *c = committed ? "committed" : "candidate";
++   const unsigned col = nir_intrinsic_column(instr);
++   const char *zero = msl_type_for_def(ctx->types, &instr->def);
++   switch ((nir_ray_query_value)nir_intrinsic_ray_query_value(instr)) {
++   case nir_ray_query_value_intersection_type:
++      if (committed) {
++         P(ctx, "(");
++         rq_ref(ctx, &instr->src[0]);
++         P(ctx, ".get_committed_intersection_type() == intersection_type::triangle ? 1u : (");
++         rq_ref(ctx, &instr->src[0]);
++         P(ctx, ".get_committed_intersection_type() == intersection_type::bounding_box ? 2u : 0u))");
++      } else {
++         P(ctx, "(");
++         rq_ref(ctx, &instr->src[0]);
++         P(ctx, ".get_candidate_intersection_type() == intersection_type::triangle ? 0u : 1u)");
++      }
++      break;
++   case nir_ray_query_value_intersection_t:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, committed ? ".get_committed_distance()" : ".get_candidate_triangle_distance()");
++      break;
++   case nir_ray_query_value_intersection_instance_custom_index:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_user_instance_id()", c);
++      break;
++   case nir_ray_query_value_intersection_instance_id:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_instance_id()", c);
++      break;
++   case nir_ray_query_value_intersection_geometry_index:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_geometry_id()", c);
++      break;
++   case nir_ray_query_value_intersection_primitive_index:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_primitive_id()", c);
++      break;
++   case nir_ray_query_value_intersection_barycentrics:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_triangle_barycentric_coord()", c);
++      break;
++   case nir_ray_query_value_intersection_front_face:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".is_%s_triangle_front_facing()", c);
++      break;
++   case nir_ray_query_value_intersection_object_to_world:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_object_to_world_transform()[%u]", c, col);
++      break;
++   case nir_ray_query_value_intersection_world_to_object:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_world_to_object_transform()[%u]", c, col);
++      break;
++   case nir_ray_query_value_tmin:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_ray_min_distance()");
++      break;
++   case nir_ray_query_value_world_ray_direction:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_world_space_ray_direction()");
++      break;
++   case nir_ray_query_value_intersection_object_ray_direction:
++   case nir_ray_query_value_intersection_object_ray_origin:
++   case nir_ray_query_value_world_ray_origin:
++   default:
++      /* Not exposed by Metal's intersection_query (zero). */
++      if (instr->intrinsic == nir_intrinsic_rq_load &&
++          nir_intrinsic_ray_query_value(instr) == nir_ray_query_value_world_ray_origin) {
++         rq_ref(ctx, &instr->src[0]);
++         P(ctx, ".get_world_space_ray_origin()");
++      } else {
++         P(ctx, "%s(0)", zero);
++      }
++      break;
++   }
++   P(ctx, ";\n");
++}
++
+ static void
+ intrinsic_to_msl(struct nir_to_msl_ctx *ctx, nir_intrinsic_instr *instr)
+ {
+@@ -1832,6 +1967,29 @@ intrinsic_to_msl(struct nir_to_msl_ctx *ctx, nir_intrinsic_instr *instr)
+                           instr->num_components);
+       P(ctx, ";\n");
+       break;
++   case nir_intrinsic_rq_initialize:
++      rq_initialize_to_msl(ctx, instr);
++      break;
++   case nir_intrinsic_rq_terminate:
++      P_IND(ctx, "");
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".abort();\n");
++      break;
++   case nir_intrinsic_rq_proceed:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".next();\n");
++      break;
++   case nir_intrinsic_rq_confirm_intersection:
++      P_IND(ctx, "");
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".commit_triangle_intersection();\n");
++      break;
++   case nir_intrinsic_rq_generate_intersection:
++      /* Bounding boxes are never candidates (triangle_data only). */
++      break;
++   case nir_intrinsic_rq_load:
++      rq_load_to_msl(ctx, instr);
++      break;
+    case nir_intrinsic_load_texture_handle_kk:
+    case nir_intrinsic_load_depth_texture_kk:
+       P(ctx, "*(constant ");
+@@ -2940,6 +3098,7 @@ msl_preprocess_nir_opt(struct nir_shader *nir, uint32_t msl_opt)
+       NIR_PASS(_, nir, nir_lower_io_vars_to_temporaries,
+                nir_shader_get_entrypoint(nir), nir_var_shader_out);
+    NIR_PASS(_, nir, nir_lower_global_vars_to_local);
++   NIR_PASS(_, nir, msl_nir_lower_ray_queries);
+    NIR_PASS(_, nir, nir_split_var_copies);
+    NIR_PASS(_, nir, nir_split_struct_vars, nir_var_function_temp);
+    NIR_PASS(_, nir, nir_split_array_vars, nir_var_function_temp);
+@@ -3303,12 +3462,34 @@ nir_to_msl(nir_shader *shader, struct nir_to_msl_options *options)
+       }
+    }
+ 
++   /* nps5: ray queries (msl_nir_lower_ray_query.c) */
++   unsigned rq_count = 0;
++   nir_foreach_block(block, impl) {
++      nir_foreach_instr(instr, block) {
++         if (instr->type != nir_instr_type_intrinsic)
++            continue;
++         const nir_intrinsic_instr *rq = nir_instr_as_intrinsic(instr);
++         if (rq->intrinsic != nir_intrinsic_rq_initialize &&
++             rq->intrinsic != nir_intrinsic_rq_load &&
++             rq->intrinsic != nir_intrinsic_rq_proceed)
++            continue;
++         rq_count = MAX2(rq_count, MAX2(shader->info.ray_queries, 1u));
++         if (nir_src_is_const(rq->src[0]))
++            rq_count = MAX2(rq_count, nir_src_as_uint(rq->src[0]) + 1u);
++      }
++   }
++   ctx.rq_count = rq_count;
++
+    P(&ctx, "// Generated by Mesa compiler\n");
+    if (shader->info.stage == MESA_SHADER_COMPUTE ||
+        shader->info.stage == MESA_SHADER_TESS_CTRL)
+       P(&ctx, "#include <metal_compute>\n");
+    P(&ctx, "#include <metal_stdlib>\n");
++   if (rq_count)
++      P(&ctx, "#include <metal_raytracing>\n");
+    P(&ctx, "using namespace metal;\n");
++   if (rq_count)
++      P(&ctx, "using namespace metal::raytracing;\n");
+    if (ctx.loop_cap) {
+       char *helpers = msl_loop_cap_helpers(NULL, ctx.loop_cap);
+       P(&ctx, "%s", helpers);
+@@ -3353,6 +3534,8 @@ nir_to_msl(nir_shader *shader, struct nir_to_msl_options *options)
+ 
+    msl_emit_output_var(&ctx, shader);
+    emit_local_vars(&ctx, shader);
++   if (ctx.rq_count)
++      P_IND(&ctx, "intersection_query<instancing, triangle_data> kk_rq[%u];\n", ctx.rq_count);
+    if (ctx.loop_cap && ctx.loop_sites.count > ctx.loop_sites.barrier_count)
+       P_IND(&ctx, "uint kk_lg = 0u;\n");
+    predeclare_ssa_values(&ctx, impl);
+diff --git a/src/kosmickrisp/vulkan/kk_accel.c b/src/kosmickrisp/vulkan/kk_accel.c
+new file mode 100644
+index 0000000..13837fa
+--- /dev/null
++++ b/src/kosmickrisp/vulkan/kk_accel.c
+@@ -0,0 +1,326 @@
++/*
++ * nps5: VK_KHR_acceleration_structure on Metal (MTLAccelerationStructure).
++ *
++ * Acceleration structures are Metal objects (the application's backing
++ * buffer is only an identity). Builds go through the device's Metal 4 compute
++ * encoder with the application's device addresses. A top-level build reads
++ * instances in the Vulkan layout, converted on the GPU to Metal's indirect
++ * instance descriptors (kk_meta_convert_rt_instances); a bottom-level
++ * structure is named in an instance by the address of its slot, a 16-byte
++ * entry of a device table that holds the Metal resource id.
++ *
++ * Supported: triangle geometry (float3/float2/half/snorm16 vertices, 16/32 bit
++ * or no indices, optional transform), instance arrays. Not supported: AABB
++ * geometry, updates (treated as builds), compaction, copies, host builds.
++ *
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "kk_accel.h"
++
++#include "kk_bo.h"
++#include "kk_cmd_buffer.h"
++#include "kk_device.h"
++#include "kk_entrypoints.h"
++#include "kk_physical_device.h"
++
++#include "kosmickrisp/bridge/mtl_bridge.h"
++
++#include "vk_alloc.h"
++#include "vk_log.h"
++
++#define KK_ACCEL_SLOT_BYTES 16u
++#define KK_ACCEL_SLOT_CAPACITY (64u * 1024u)
++
++static VkResult
++kk_accel_slots_ensure(struct kk_device *dev)
++{
++   if (dev->accel_slots)
++      return VK_SUCCESS;
++   return kk_alloc_bo(dev, &dev->vk.base,
++                      (uint64_t)KK_ACCEL_SLOT_CAPACITY * KK_ACCEL_SLOT_BYTES, 256,
++                      &dev->accel_slots, KK_MEM_APP_ALLOC);
++}
++
++void
++kk_accel_device_finish(struct kk_device *dev)
++{
++   if (dev->accel_slots)
++      kk_destroy_bo(dev, dev->accel_slots);
++   dev->accel_slots = NULL;
++   free(dev->accel_slot_free);
++   dev->accel_slot_free = NULL;
++   simple_mtx_destroy(&dev->accel_mutex);
++}
++
++static VkResult
++kk_accel_slot_alloc(struct kk_device *dev, uint32_t *slot)
++{
++   VkResult result = VK_SUCCESS;
++   simple_mtx_lock(&dev->accel_mutex);
++   result = kk_accel_slots_ensure(dev);
++   if (result == VK_SUCCESS) {
++      if (dev->accel_slot_free_count) {
++         *slot = dev->accel_slot_free[--dev->accel_slot_free_count];
++      } else if (dev->accel_slot_next < KK_ACCEL_SLOT_CAPACITY) {
++         *slot = dev->accel_slot_next++;
++      } else {
++         result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
++      }
++   }
++   simple_mtx_unlock(&dev->accel_mutex);
++   return result;
++}
++
++static void
++kk_accel_slot_free(struct kk_device *dev, uint32_t slot)
++{
++   simple_mtx_lock(&dev->accel_mutex);
++   if (dev->accel_slot_free_count == dev->accel_slot_free_cap) {
++      uint32_t cap = dev->accel_slot_free_cap ? dev->accel_slot_free_cap * 2 : 256;
++      uint32_t *n = realloc(dev->accel_slot_free, cap * sizeof(uint32_t));
++      if (!n) {
++         simple_mtx_unlock(&dev->accel_mutex);
++         return; /* the slot leaks */
++      }
++      dev->accel_slot_free = n;
++      dev->accel_slot_free_cap = cap;
++   }
++   dev->accel_slot_free[dev->accel_slot_free_count++] = slot;
++   simple_mtx_unlock(&dev->accel_mutex);
++}
++
++static uint32_t
++vk_to_mtl_rt_vertex_format(VkFormat f)
++{
++   switch (f) {
++   case VK_FORMAT_R32G32_SFLOAT: return MTL_RT_VERTEX_FLOAT2;
++   case VK_FORMAT_R16G16B16A16_SFLOAT: return MTL_RT_VERTEX_HALF4;
++   case VK_FORMAT_R16G16_SFLOAT: return MTL_RT_VERTEX_HALF2;
++   case VK_FORMAT_R16G16B16A16_SNORM: return MTL_RT_VERTEX_SHORT4_NORM;
++   case VK_FORMAT_R16G16_SNORM: return MTL_RT_VERTEX_SHORT2_NORM;
++   case VK_FORMAT_R32G32B32_SFLOAT:
++   default: return MTL_RT_VERTEX_FLOAT3;
++   }
++}
++
++static const VkAccelerationStructureGeometryKHR *
++build_geometry(const VkAccelerationStructureBuildGeometryInfoKHR *info, uint32_t i)
++{
++   return info->pGeometries ? &info->pGeometries[i] : info->ppGeometries[i];
++}
++
++static uint64_t
++align256(uint64_t v)
++{
++   return (v + 255u) & ~255ull;
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++kk_CreateAccelerationStructureKHR(VkDevice _device,
++                                  const VkAccelerationStructureCreateInfoKHR *pCreateInfo,
++                                  const VkAllocationCallbacks *pAllocator,
++                                  VkAccelerationStructureKHR *pAccelerationStructure)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++
++   struct kk_accel *as = vk_object_zalloc(&dev->vk, pAllocator, sizeof(*as),
++                                          VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR);
++   if (!as)
++      return vk_error(dev, VK_ERROR_OUT_OF_HOST_MEMORY);
++
++   as->type = pCreateInfo->type;
++   as->size = pCreateInfo->size;
++   as->handle = mtl_rt_new_accel(dev->mtl_handle, MAX2(pCreateInfo->size, 256u));
++   if (!as->handle) {
++      vk_object_free(&dev->vk, pAllocator, as);
++      return vk_error(dev, VK_ERROR_OUT_OF_DEVICE_MEMORY);
++   }
++   VkResult result = kk_accel_slot_alloc(dev, &as->slot);
++   if (result != VK_SUCCESS) {
++      mtl_release(as->handle);
++      vk_object_free(&dev->vk, pAllocator, as);
++      return vk_error(dev, result);
++   }
++   as->resource_id = mtl_rt_accel_resource_id(as->handle);
++   as->address = dev->accel_slots->gpu + (uint64_t)as->slot * KK_ACCEL_SLOT_BYTES;
++   uint64_t *slot = (uint64_t *)((char *)dev->accel_slots->cpu +
++                                 (uint64_t)as->slot * KK_ACCEL_SLOT_BYTES);
++   slot[0] = as->resource_id;
++   slot[1] = 0;
++   kk_device_add_buffer_to_residency_set(dev, as->handle);
++
++   *pAccelerationStructure = kk_accel_to_handle(as);
++   return VK_SUCCESS;
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_DestroyAccelerationStructureKHR(VkDevice _device,
++                                   VkAccelerationStructureKHR accelerationStructure,
++                                   const VkAllocationCallbacks *pAllocator)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++   VK_FROM_HANDLE(kk_accel, as, accelerationStructure);
++   if (!as)
++      return;
++   kk_device_remove_buffer_from_residency_set(dev, as->handle);
++   uint64_t *slot = (uint64_t *)((char *)dev->accel_slots->cpu +
++                                 (uint64_t)as->slot * KK_ACCEL_SLOT_BYTES);
++   slot[0] = 0;
++   kk_accel_slot_free(dev, as->slot);
++   mtl_release(as->handle);
++   vk_object_free(&dev->vk, pAllocator, as);
++}
++
++VKAPI_ATTR VkDeviceAddress VKAPI_CALL
++kk_GetAccelerationStructureDeviceAddressKHR(
++   VkDevice device, const VkAccelerationStructureDeviceAddressInfoKHR *pInfo)
++{
++   VK_FROM_HANDLE(kk_accel, as, pInfo->accelerationStructure);
++   return as->address;
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_GetDeviceAccelerationStructureCompatibilityKHR(
++   VkDevice device, const VkAccelerationStructureVersionInfoKHR *pVersionInfo,
++   VkAccelerationStructureCompatibilityKHR *pCompatibility)
++{
++   *pCompatibility = VK_ACCELERATION_STRUCTURE_COMPATIBILITY_INCOMPATIBLE_KHR;
++}
++
++/* Fills Metal triangle descriptors for a bottom-level build; `build` false:
++ * counts only (size query: addresses are zero). Returns the geometry count
++ * (triangle geometries only). */
++static uint32_t
++fill_triangles(const VkAccelerationStructureBuildGeometryInfoKHR *info,
++               const uint32_t *counts, const VkAccelerationStructureBuildRangeInfoKHR *ranges,
++               struct mtl_rt_triangles *out)
++{
++   uint32_t n = 0;
++   for (uint32_t g = 0; g < info->geometryCount; g++) {
++      const VkAccelerationStructureGeometryKHR *geom = build_geometry(info, g);
++      if (geom->geometryType != VK_GEOMETRY_TYPE_TRIANGLES_KHR)
++         continue;
++      const VkAccelerationStructureGeometryTrianglesDataKHR *t = &geom->geometry.triangles;
++      struct mtl_rt_triangles *o = &out[n++];
++      memset(o, 0, sizeof(*o));
++      o->vertex_format = vk_to_mtl_rt_vertex_format(t->vertexFormat);
++      o->vertex_stride = t->vertexStride ? t->vertexStride : 12;
++      o->triangle_count = counts ? counts[g] : ranges[g].primitiveCount;
++      o->opaque = (geom->flags & VK_GEOMETRY_OPAQUE_BIT_KHR) != 0;
++      o->allow_duplicate_any_hit = !(geom->flags & VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR);
++      if (ranges) {
++         const VkAccelerationStructureBuildRangeInfoKHR *r = &ranges[g];
++         const bool indexed = t->indexType != VK_INDEX_TYPE_NONE_KHR;
++         uint64_t vbase = t->vertexData.deviceAddress +
++                          (uint64_t)r->firstVertex * o->vertex_stride;
++         if (!indexed)
++            vbase += r->primitiveOffset;
++         o->vertex_addr = vbase;
++         o->vertex_len = ((uint64_t)t->maxVertex + 1u) * o->vertex_stride;
++         if (indexed) {
++            const unsigned isz = t->indexType == VK_INDEX_TYPE_UINT32 ? 4 : 2;
++            o->index_type = t->indexType == VK_INDEX_TYPE_UINT32 ? 1 : 0;
++            o->index_addr = t->indexData.deviceAddress + r->primitiveOffset;
++            o->index_len = (uint64_t)r->primitiveCount * 3u * isz;
++         } else {
++            o->vertex_len = (uint64_t)r->primitiveCount * 3u * o->vertex_stride;
++         }
++         if (t->transformData.deviceAddress)
++            o->transform_addr = t->transformData.deviceAddress + r->transformOffset;
++      }
++   }
++   return n;
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_GetAccelerationStructureBuildSizesKHR(
++   VkDevice _device, VkAccelerationStructureBuildTypeKHR buildType,
++   const VkAccelerationStructureBuildGeometryInfoKHR *pBuildInfo,
++   const uint32_t *pMaxPrimitiveCounts, VkAccelerationStructureBuildSizesInfoKHR *pSizeInfo)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++   uint64_t as_size = 256, scratch = 256;
++
++   if (pBuildInfo->type == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR) {
++      uint32_t instances = pBuildInfo->geometryCount ? pMaxPrimitiveCounts[0] : 0;
++      mtl_rt_tlas_sizes(dev->mtl_handle, instances, &as_size, &scratch);
++   } else {
++      struct mtl_rt_triangles *tris =
++         calloc(MAX2(pBuildInfo->geometryCount, 1u), sizeof(*tris));
++      if (tris) {
++         uint32_t n = fill_triangles(pBuildInfo, pMaxPrimitiveCounts, NULL, tris);
++         if (n)
++            mtl_rt_blas_sizes(dev->mtl_handle, tris, n, &as_size, &scratch);
++         free(tris);
++      }
++   }
++   pSizeInfo->accelerationStructureSize = align256(as_size);
++   pSizeInfo->buildScratchSize = align256(scratch);
++   pSizeInfo->updateScratchSize = align256(scratch);
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_CmdBuildAccelerationStructuresKHR(
++   VkCommandBuffer commandBuffer, uint32_t infoCount,
++   const VkAccelerationStructureBuildGeometryInfoKHR *pInfos,
++   const VkAccelerationStructureBuildRangeInfoKHR *const *ppBuildRangeInfos)
++{
++   VK_FROM_HANDLE(kk_cmd_buffer, cmd, commandBuffer);
++   struct kk_device *dev = kk_cmd_buffer_device(cmd);
++
++   for (uint32_t i = 0; i < infoCount; i++) {
++      const VkAccelerationStructureBuildGeometryInfoKHR *info = &pInfos[i];
++      const VkAccelerationStructureBuildRangeInfoKHR *ranges = ppBuildRangeInfos[i];
++      VK_FROM_HANDLE(kk_accel, dst, info->dstAccelerationStructure);
++      uint64_t as_size, scratch_size;
++
++      if (info->type == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR) {
++         if (info->geometryCount == 0)
++            continue;
++         const VkAccelerationStructureGeometryKHR *geom = build_geometry(info, 0);
++         if (geom->geometryType != VK_GEOMETRY_TYPE_INSTANCES_KHR ||
++             geom->geometry.instances.arrayOfPointers)
++            continue;
++         const uint32_t count = ranges[0].primitiveCount;
++         const uint64_t src = geom->geometry.instances.data.deviceAddress +
++                              ranges[0].primitiveOffset;
++         mtl_rt_tlas_sizes(dev->mtl_handle, count, &as_size, &scratch_size);
++
++         struct kk_ptr records = kk_pool_alloc(cmd, MAX2(count, 1u) * MTL_RT_INSTANCE_STRIDE, 16);
++         if (!records.gpu)
++            return;
++         mtl_compute_encoder *enc = cs_get_compute(cmd);
++         mtl_rt_barrier(enc, MTL_STAGE_DISPATCH | MTL_STAGE_BLIT |
++                                                  MTL_STAGE_ACCELERATION_STRUCTURE,
++                                          MTL_STAGE_DISPATCH);
++         if (count)
++            kk_meta_convert_rt_instances(cmd, src, records.gpu, count);
++         enc = cs_get_compute(cmd);
++         mtl_rt_barrier(enc, MTL_STAGE_DISPATCH,
++                                          MTL_STAGE_ACCELERATION_STRUCTURE);
++         mtl_rt_encode_build_tlas(enc, dst->handle, records.gpu, count,
++                                  info->scratchData.deviceAddress, scratch_size);
++      } else {
++         struct mtl_rt_triangles *tris =
++            calloc(MAX2(info->geometryCount, 1u), sizeof(*tris));
++         if (!tris)
++            return;
++         uint32_t n = fill_triangles(info, NULL, ranges, tris);
++         if (n) {
++            mtl_rt_blas_sizes(dev->mtl_handle, tris, n, &as_size, &scratch_size);
++            mtl_compute_encoder *enc = cs_get_compute(cmd);
++            mtl_rt_barrier(enc, MTL_STAGE_DISPATCH | MTL_STAGE_BLIT |
++                                                     MTL_STAGE_ACCELERATION_STRUCTURE,
++                                             MTL_STAGE_ACCELERATION_STRUCTURE);
++            mtl_rt_encode_build_blas(enc, dst->handle, tris, n,
++                                     info->scratchData.deviceAddress, scratch_size);
++         }
++         free(tris);
++      }
++      /* the next build (a top level one reads this) and later shaders */
++      mtl_compute_encoder *enc = cs_get_compute(cmd);
++      mtl_rt_barrier(enc, MTL_STAGE_ACCELERATION_STRUCTURE,
++                                       MTL_STAGE_ACCELERATION_STRUCTURE | MTL_STAGE_DISPATCH);
++   }
++}
+diff --git a/src/kosmickrisp/vulkan/kk_accel.h b/src/kosmickrisp/vulkan/kk_accel.h
+new file mode 100644
+index 0000000..c8a4752
+--- /dev/null
++++ b/src/kosmickrisp/vulkan/kk_accel.h
+@@ -0,0 +1,32 @@
++/*
++ * nps5: VK_KHR_acceleration_structure on Metal (MTLAccelerationStructure).
++ * SPDX-License-Identifier: MIT
++ */
++
++#ifndef KK_ACCEL_H
++#define KK_ACCEL_H 1
++
++#include "kk_private.h"
++
++#include "kosmickrisp/bridge/mtl_accel.h"
++
++#include "vk_object.h"
++
++struct kk_device;
++
++struct kk_accel {
++   struct vk_object_base base;
++   VkAccelerationStructureTypeKHR type;
++   uint64_t size;
++   mtl_accel *handle;
++   uint32_t slot;
++   uint64_t address;     /* address of the slot (what Vulkan sees) */
++   uint64_t resource_id; /* MTLResourceID of the acceleration structure */
++};
++
++VK_DEFINE_NONDISP_HANDLE_CASTS(kk_accel, base, VkAccelerationStructureKHR,
++                               VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR)
++
++void kk_accel_device_finish(struct kk_device *dev);
++
++#endif /* KK_ACCEL_H */
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_buffer.h b/src/kosmickrisp/vulkan/kk_cmd_buffer.h
+index d4e7473..24fd47e 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_buffer.h
++++ b/src/kosmickrisp/vulkan/kk_cmd_buffer.h
+@@ -400,6 +400,10 @@ kk_compile_depth_stencil_state(struct kk_device *device,
+ void kk_meta_resolve_rendering(struct kk_cmd_buffer *cmd,
+                                const VkRenderingInfo *pRenderingInfo);
+ 
++/* nps5: acceleration structures (kk_cmd_meta.c): Vulkan -> Metal instance records */
++void kk_meta_convert_rt_instances(struct kk_cmd_buffer *cmd, uint64_t src_addr,
++                                  uint64_t dst_addr, uint32_t count);
++
+ struct kk_ptr kk_pool_alloc(struct kk_cmd_buffer *cmd, uint32_t size,
+                             uint32_t alignment);
+ 
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_meta.c b/src/kosmickrisp/vulkan/kk_cmd_meta.c
+index de7df0b..473e7a0 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_meta.c
++++ b/src/kosmickrisp/vulkan/kk_cmd_meta.c
+@@ -13,6 +13,8 @@
+ #include "kk_cmd_buffer.h"
+ #include "kk_physical_device.h"
+ 
++#include "nir_builder.h"
++
+ #include "kosmickrisp/bridge/mtl_bridge.h"
+ 
+ #include "kk_entrypoints.h"
+@@ -205,6 +207,155 @@ kk_meta_end(struct kk_cmd_buffer *cmd, struct kk_meta_save *save,
+    memcpy(desc->root.push, save->push, sizeof(save->push));
+ }
+ 
++/* nps5: VK_KHR_acceleration_structure instance conversion. A Vulkan instance
++ * (VkAccelerationStructureInstanceKHR, 64 bytes, BLAS named by the "device
++ * address" kk_accel hands out, which is the address of a slot holding the
++ * Metal resource id) becomes a MTLIndirectAccelerationStructureInstanceDescriptor
++ * (72 bytes). Matrices are row-major 3x4 on both sides. */
++#define KK_META_KEY_RT_INSTANCES (VK_META_OBJECT_KEY_DRIVER_OFFSET + 1u)
++
++struct kk_rt_instances_key {
++   enum vk_meta_object_key_type key_type;
++};
++
++struct kk_rt_instances_info {
++   uint64_t src_addr;
++   uint64_t dst_addr;
++   uint32_t count;
++   uint32_t pad;
++};
++
++#define KK_RT_LOAD_INFO(__b, __field)                                          \
++   nir_load_push_constant((__b), 1,                                            \
++                          sizeof(((struct kk_rt_instances_info *)NULL)->__field) * 8, \
++                          nir_imm_int((__b), offsetof(struct kk_rt_instances_info, __field)))
++
++static nir_shader *
++build_rt_instances_shader(const struct vk_meta_device *meta, UNUSED const void *key_data)
++{
++   nir_builder builder =
++      nir_builder_init_simple_shader(MESA_SHADER_COMPUTE, NULL, "kk-rt-instances");
++   nir_builder *b = &builder;
++   b->shader->info.workgroup_size[0] = 64;
++   b->shader->info.workgroup_size[1] = 1;
++   b->shader->info.workgroup_size[2] = 1;
++
++   nir_def *id = nir_channel(b, nir_load_global_invocation_id(b, 32), 0);
++   nir_def *count = KK_RT_LOAD_INFO(b, count);
++   nir_push_if(b, nir_ult(b, id, count));
++   {
++      nir_def *src = nir_iadd(b, KK_RT_LOAD_INFO(b, src_addr),
++                              nir_u2u64(b, nir_imul_imm(b, id, 64)));
++      nir_def *dst = nir_iadd(b, KK_RT_LOAD_INFO(b, dst_addr),
++                              nir_u2u64(b, nir_imul_imm(b, id, 72)));
++      for (unsigned i = 0; i < 12; i++) {
++         nir_def *v = nir_load_global(b, 1, 32, nir_iadd_imm(b, src, i * 4), .align_mul = 4);
++         nir_store_global(b, v, nir_iadd_imm(b, dst, i * 4), .align_mul = 4);
++      }
++      nir_def *w12 = nir_load_global(b, 1, 32, nir_iadd_imm(b, src, 48), .align_mul = 4);
++      nir_def *w13 = nir_load_global(b, 1, 32, nir_iadd_imm(b, src, 52), .align_mul = 4);
++      nir_def *ref = nir_load_global(b, 1, 64, nir_iadd_imm(b, src, 56), .align_mul = 8);
++
++      nir_def *custom = nir_iand_imm(b, w12, 0xffffff);
++      nir_def *mask = nir_ushr_imm(b, w12, 24);
++      nir_def *sbt = nir_iand_imm(b, w13, 0xffffff);
++      nir_def *flags = nir_ushr_imm(b, w13, 24);
++      /* Vulkan: 1 cull disable, 2 flip facing, 4 opaque, 8 non-opaque.
++       * Metal:  1 cull disable, 2 counter-clockwise front face, 4, 8. Vulkan's
++       * front face is counter-clockwise unless flipped, so bit 1 is the inverse. */
++      nir_def *opts = nir_ior(b, nir_iand_imm(b, flags, 0xd),
++                              nir_ixor(b, nir_iand_imm(b, flags, 2), nir_imm_int(b, 2)));
++
++      nir_def *is_null = nir_ieq_imm(b, ref, 0);
++      nir_def *safe_ref = nir_bcsel(b, is_null, nir_iadd_imm(b, src, 56), ref);
++      nir_def *rid = nir_load_global(b, 1, 64, safe_ref, .align_mul = 8);
++      rid = nir_bcsel(b, is_null, nir_imm_int64(b, 0), rid);
++      /* a null reference is an inactive instance (mask 0) */
++      mask = nir_bcsel(b, is_null, nir_imm_int(b, 0), mask);
++
++      nir_store_global(b, opts, nir_iadd_imm(b, dst, 48), .align_mul = 4);
++      nir_store_global(b, mask, nir_iadd_imm(b, dst, 52), .align_mul = 4);
++      nir_store_global(b, sbt, nir_iadd_imm(b, dst, 56), .align_mul = 4);
++      nir_store_global(b, custom, nir_iadd_imm(b, dst, 60), .align_mul = 4);
++      nir_store_global(b, rid, nir_iadd_imm(b, dst, 64), .align_mul = 8);
++   }
++   nir_pop_if(b, NULL);
++   return b->shader;
++}
++
++static VkResult
++kk_get_rt_instances_pipeline(struct kk_device *dev, VkPipelineLayout *layout_out,
++                             VkPipeline *pipeline_out)
++{
++   struct vk_device *device = &dev->vk;
++   struct vk_meta_device *meta = &dev->meta;
++   const struct kk_rt_instances_key key = {.key_type = KK_META_KEY_RT_INSTANCES};
++
++   const VkPushConstantRange push_range = {
++      .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
++      .offset = 0,
++      .size = sizeof(struct kk_rt_instances_info),
++   };
++   const VkDescriptorSetLayoutCreateInfo set_layout = {
++      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
++      .flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
++      .bindingCount = 0,
++   };
++   VkResult result = vk_meta_get_pipeline_layout(device, meta, &set_layout, &push_range,
++                                                 &key, sizeof(key), layout_out);
++   if (result != VK_SUCCESS)
++      return result;
++
++   VkPipeline from_cache = vk_meta_lookup_pipeline(meta, &key, sizeof(key));
++   if (from_cache != VK_NULL_HANDLE) {
++      *pipeline_out = from_cache;
++      return VK_SUCCESS;
++   }
++   const VkPipelineShaderStageNirCreateInfoMESA cs_nir_info = {
++      .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_NIR_CREATE_INFO_MESA,
++      .nir = build_rt_instances_shader(meta, &key),
++   };
++   const VkComputePipelineCreateInfo info = {
++      .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
++      .stage = {
++         .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
++         .pNext = &cs_nir_info,
++         .stage = VK_SHADER_STAGE_COMPUTE_BIT,
++         .pName = "main",
++      },
++      .layout = *layout_out,
++   };
++   result = vk_meta_create_compute_pipeline(device, meta, &info, &key, sizeof(key),
++                                            pipeline_out);
++   ralloc_free(cs_nir_info.nir);
++   return result;
++}
++
++void
++kk_meta_convert_rt_instances(struct kk_cmd_buffer *cmd, uint64_t src_addr,
++                             uint64_t dst_addr, uint32_t count)
++{
++   struct kk_device *dev = kk_cmd_buffer_device(cmd);
++   VkPipelineLayout layout;
++   VkPipeline pipeline;
++   VkResult result = kk_get_rt_instances_pipeline(dev, &layout, &pipeline);
++   if (result != VK_SUCCESS) {
++      vk_command_buffer_set_error(&cmd->vk, result);
++      return;
++   }
++
++   struct kk_meta_save save;
++   kk_meta_begin(cmd, &save, VK_PIPELINE_BIND_POINT_COMPUTE, "meta:kk_rt_instances");
++   const struct vk_device_dispatch_table *disp = &dev->vk.dispatch_table;
++   VkCommandBuffer vkcmd = kk_cmd_buffer_to_handle(cmd);
++   disp->CmdBindPipeline(vkcmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
++   const struct kk_rt_instances_info args = {
++      .src_addr = src_addr, .dst_addr = dst_addr, .count = count};
++   disp->CmdPushConstants(vkcmd, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(args), &args);
++   disp->CmdDispatch(vkcmd, DIV_ROUND_UP(count, 64), 1, 1);
++   kk_meta_end(cmd, &save, VK_PIPELINE_BIND_POINT_COMPUTE);
++}
++
+ VKAPI_ATTR void VKAPI_CALL
+ kk_CmdFillMemoryKHR(VkCommandBuffer commandBuffer,
+                     const VkDeviceAddressRangeKHR *dstRange,
+diff --git a/src/kosmickrisp/vulkan/kk_descriptor_set.c b/src/kosmickrisp/vulkan/kk_descriptor_set.c
+index ff62c43..5afe5e6 100644
+--- a/src/kosmickrisp/vulkan/kk_descriptor_set.c
++++ b/src/kosmickrisp/vulkan/kk_descriptor_set.c
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include "kk_descriptor_set.h"
++#include "kk_accel.h"
+ 
+ #include "kk_bo.h"
+ #include "kk_buffer.h"
+@@ -185,6 +186,22 @@ write_storage_image_view_desc(struct kk_descriptor_set *set,
+    get_storage_image_view_desc(binding_layout, info, dst, dst_size);
+ }
+ 
++/* nps5: VK_KHR_acceleration_structure: the descriptor is the Metal resource id */
++static void
++write_accel_desc(struct kk_descriptor_set *set, const VkWriteDescriptorSet *write,
++                 uint32_t j)
++{
++   const VkWriteDescriptorSetAccelerationStructureKHR *as_info =
++      vk_find_struct_const(write->pNext, WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR);
++   if (!as_info)
++      return;
++   VK_FROM_HANDLE(kk_accel, as, as_info->pAccelerationStructures[j]);
++   uint32_t dst_size;
++   void *dst = desc_ubo_data(set, write->dstBinding, write->dstArrayElement + j, &dst_size);
++   uint64_t id = as ? as->resource_id : 0;
++   memcpy(dst, &id, MIN2(sizeof(id), dst_size));
++}
++
+ static void
+ write_buffer_desc(struct kk_descriptor_set *set,
+                   const VkDescriptorBufferInfo *const info, uint32_t binding,
+@@ -280,6 +297,11 @@ kk_UpdateDescriptorSets(VkDevice device, uint32_t descriptorWriteCount,
+          }
+          break;
+ 
++      case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
++         for (uint32_t j = 0; j < write->descriptorCount; j++)
++            write_accel_desc(set, write, j);
++         break;
++
+       case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
+       case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
+          for (uint32_t j = 0; j < write->descriptorCount; j++) {
+@@ -400,6 +422,11 @@ kk_push_descriptor_set_update(struct kk_push_descriptor_set *push_set,
+          }
+          break;
+ 
++      case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
++         for (uint32_t j = 0; j < write->descriptorCount; j++)
++            write_accel_desc(&set, write, j);
++         break;
++
+       case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
+       case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
+          for (uint32_t j = 0; j < write->descriptorCount; j++) {
+diff --git a/src/kosmickrisp/vulkan/kk_descriptor_set_layout.c b/src/kosmickrisp/vulkan/kk_descriptor_set_layout.c
+index 74f9d5e..e25a821 100644
+--- a/src/kosmickrisp/vulkan/kk_descriptor_set_layout.c
++++ b/src/kosmickrisp/vulkan/kk_descriptor_set_layout.c
+@@ -48,6 +48,11 @@ kk_descriptor_stride_align_for_type(
+       *stride = *alignment = sizeof(struct kk_storage_image_descriptor);
+       break;
+ 
++   case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
++      /* the Metal resource id */
++      *stride = *alignment = sizeof(struct kk_storage_image_descriptor);
++      break;
++
+    case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+    case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:
+       *stride = *alignment = sizeof(struct kk_buffer_address);
+diff --git a/src/kosmickrisp/vulkan/kk_device.c b/src/kosmickrisp/vulkan/kk_device.c
+index 65a2976..03236d2 100644
+--- a/src/kosmickrisp/vulkan/kk_device.c
++++ b/src/kosmickrisp/vulkan/kk_device.c
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include "kk_device.h"
++#include "kk_accel.h"
+ 
+ #include "kk_buffer.h"
+ #include "kk_buffer_view.h"
+@@ -304,6 +305,7 @@ kk_CreateDevice(VkPhysicalDevice physicalDevice,
+ 
+    /* We need to initialize the device residency set before any bo is created. */
+    simple_mtx_init(&dev->residency_set.mutex, mtx_plain);
++   simple_mtx_init(&dev->accel_mutex, mtx_plain);
+    dev->residency_set.handle = mtl_new_residency_set(dev->mtl_handle);
+    if (dev->residency_set.handle == NULL)
+       goto fail_compiler;
+@@ -394,6 +396,8 @@ kk_DestroyDevice(VkDevice _device, const VkAllocationCallbacks *pAllocator)
+       dev->has_queue = false;
+    }
+ 
++   kk_accel_device_finish(dev);
++
+    /* nps5 gpusafe: guard buffers of this device, before its residency set goes */
+    kk_safe_device_destroy(dev);
+ 
+diff --git a/src/kosmickrisp/vulkan/kk_device.h b/src/kosmickrisp/vulkan/kk_device.h
+index a8cf7af..0ce9bb8 100644
+--- a/src/kosmickrisp/vulkan/kk_device.h
++++ b/src/kosmickrisp/vulkan/kk_device.h
+@@ -114,6 +114,16 @@ struct kk_device {
+    struct kk_bo *mesh_scratch;
+    util_once_flag mesh_scratch_once;
+ 
++   /* nps5: acceleration structure slots (kk_accel.c): 16-byte entries holding
++    * the Metal resource id; an acceleration structure's "device address" is
++    * the address of its entry. */
++   simple_mtx_t accel_mutex;
++   struct kk_bo *accel_slots;
++   uint32_t accel_slot_next;
++   uint32_t *accel_slot_free;
++   uint32_t accel_slot_free_count;
++   uint32_t accel_slot_free_cap;
++
+    bool gpu_capture_active;
+ };
+ 
+diff --git a/src/kosmickrisp/vulkan/kk_nir_lower_descriptors.c b/src/kosmickrisp/vulkan/kk_nir_lower_descriptors.c
+index 8d44b3c..fecad45 100644
+--- a/src/kosmickrisp/vulkan/kk_nir_lower_descriptors.c
++++ b/src/kosmickrisp/vulkan/kk_nir_lower_descriptors.c
+@@ -166,6 +166,16 @@ load_descriptor(nir_builder *b, unsigned num_components, unsigned bit_size,
+                       nir_imm_int(b, binding_size), nir_imm_int(b, 0));
+    }
+ 
++   case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR: {
++      /* nps5: the shader gets the address of the descriptor (the Metal
++       * resource id of the acceleration structure); nir_to_msl reads the
++       * instance_acceleration_structure from it, as it does for textures. */
++      nir_def *offset =
++         nir_iadd_imm(b, nir_imul_imm(b, index, binding_layout->stride),
++                      binding_layout->offset + offset_B);
++      return nir_iadd(b, load_descriptor_set_addr(b, set, ctx), nir_u2u64(b, offset));
++   }
++
+    default: {
+       assert(binding_layout->stride > 0);
+       nir_def *desc_ubo_offset =
+diff --git a/src/kosmickrisp/vulkan/kk_physical_device.c b/src/kosmickrisp/vulkan/kk_physical_device.c
+index 477bc8d..a66090c 100644
+--- a/src/kosmickrisp/vulkan/kk_physical_device.c
++++ b/src/kosmickrisp/vulkan/kk_physical_device.c
+@@ -175,6 +175,8 @@ kk_get_device_extensions(const struct kk_instance *instance,
+       .EXT_vertex_attribute_divisor = true,
+ 
+       /* Optional extensions */
++      .KHR_acceleration_structure = pdev->info.supports_raytracing,
++      .KHR_ray_query = pdev->info.supports_raytracing,
+       .KHR_calibrated_timestamps = true,
+       .KHR_deferred_host_operations = true,
+       .KHR_maintenance7 = true,
+@@ -360,6 +362,10 @@ kk_get_device_features(
+       .uniformAndStorageBuffer8BitAccess = true,
+       .uniformBufferStandardLayout = true,
+ 
++      /* nps5: VK_KHR_acceleration_structure, VK_KHR_ray_query */
++      .accelerationStructure = supported_extensions->KHR_acceleration_structure,
++      .rayQuery = supported_extensions->KHR_ray_query,
++
+       /* Vulkan 1.3 */
+       .bufferDeviceAddress = true,
+       .computeFullSubgroups = true,
+@@ -921,6 +927,15 @@ kk_get_device_properties(
+       .maxMeshPayloadAndSharedMemorySize = KK_MAX_MESH_SHARED_MEMORY,
+       .maxMeshOutputMemorySize = KK_MAX_MESH_OUTPUT_MEMORY,
+       .maxMeshPayloadAndOutputMemorySize = KK_MAX_MESH_OUTPUT_MEMORY,
++      /* nps5: VK_KHR_acceleration_structure */
++      .maxGeometryCount = (1u << 24) - 1u,
++      .maxInstanceCount = (1u << 24) - 1u,
++      .maxPrimitiveCount = (1u << 29) - 1u,
++      .maxPerStageDescriptorAccelerationStructures = KK_MAX_DESCRIPTORS,
++      .maxPerStageDescriptorUpdateAfterBindAccelerationStructures = 0,
++      .maxDescriptorSetAccelerationStructures = KK_MAX_DESCRIPTORS,
++      .maxDescriptorSetUpdateAfterBindAccelerationStructures = 0,
++      .minAccelerationStructureScratchOffsetAlignment = 256,
+       .maxMeshOutputComponents = 128,
+       .maxMeshOutputVertices = 256,
+       .maxMeshOutputPrimitives = 256,
+@@ -1173,6 +1188,13 @@ get_metal_limits(struct kk_physical_device *pdev)
+       mtl_device_supports_bc_texture_compression(pdev->mtl_dev_handle);
+    pdev->info.supports_32_bit_float_filtering =
+       mtl_device_supports_32_bit_float_filtering(pdev->mtl_dev_handle);
++   /* nps5: KK_RAYTRACING=0 hides ray tracing */
++   {
++      const char *rt = getenv("KK_RAYTRACING");
++      pdev->info.supports_raytracing =
++         mtl_device_supports_raytracing(pdev->mtl_dev_handle) &&
++         !(rt && rt[0] == '0');
++   }
+    pdev->info.gpu_apple_family =
+       mtl_device_get_gpu_apple_family(pdev->mtl_dev_handle);
+ 
+diff --git a/src/kosmickrisp/vulkan/kk_physical_device.h b/src/kosmickrisp/vulkan/kk_physical_device.h
+index d0f6605..7b11db0 100644
+--- a/src/kosmickrisp/vulkan/kk_physical_device.h
++++ b/src/kosmickrisp/vulkan/kk_physical_device.h
+@@ -48,6 +48,8 @@ struct kk_device_info {
+    VkSampleCountFlags supported_sample_counts;
+    bool supports_bc_texture_compression;
+    bool supports_32_bit_float_filtering;
++   /* nps5: Metal ray tracing (VK_KHR_acceleration_structure / ray_query) */
++   bool supports_raytracing;
+ };
+ 
+ #define KK_CANON_GPU_FAMILY 9u
+diff --git a/src/kosmickrisp/vulkan/meson.build b/src/kosmickrisp/vulkan/meson.build
+index 317d415..40b8480 100644
+--- a/src/kosmickrisp/vulkan/meson.build
++++ b/src/kosmickrisp/vulkan/meson.build
+@@ -55,6 +55,7 @@ kk_files = files(
+   'kk_buffer_view.h',
+   'kk_buffer_view.c',
+   'kk_buffer.h',
++  'kk_accel.c',
+   'kk_buffer.c',
+   'kk_cmd_buffer.h',
+   'kk_cmd_buffer.c',
+-- 
+2.56.1
+
