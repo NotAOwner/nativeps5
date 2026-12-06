@@ -80,6 +80,8 @@ in the first level (n=1 each, 95 s): 24.8 fps at 98 % game speed with MetalFX 72
 | Cmd+Shift+F | live frame-rate floor cycle; opt-in: `--env NPS5_FRAMERATE_HOTKEY=1` |
 | 4-9 | scenery keys; opt-in: `--scenery-keys on`. 4 help, 5 preset (balanced / performance), 6 flowers, 7 grass, 8 moss, 9 other |
 | 0, - | cheats (v1.4.8); opt-in: `--env KYTY_SCENE_KEYS=1 --env NPS5_CHEAT_KEYS=1`. 0 infinite jumps (hold Cross to keep climbing), - invincible ([keyboard.md](keyboard.md#opt-in-number-keys-all-off-by-default)) |
+| Shift+6 | GI probes on / off (v1.4.9; on by default, no switch needed). The game starts with them off ([v1.4.9 defaults](#v149-defaults-gi-probes-off-foliage-wind-level-1)) |
+| Shift+7, Shift+8 | foliage wind level (1 > 2 > 0) and STILL (v1.4.9); with `--scenery-keys on` |
 
 The scenery keys change the level files, so **a change shows when you enter a level again** (back to the world map and
 in). Since v1.4.8 01.019 also ships instant per-draw rows for the flowers of four levels (key 6 acts on them at once there;
@@ -96,6 +98,20 @@ scripts/nps5 run PPSA21567 --play --flowers off
 (or `NPS5_FLOWERS=off`). The flowers of four levels are not drawn, from the first frame, with no keys needed; nothing else
 changes. Measured on box 3 (M5 Pro, 540p, 0 live compiles, wall ms per frame): 47.4 -> 45.4 in one level, 46.0 -> 41.9 in
 another, game speed 98-105 %. The yellow flowers are gone; the rest looks the same. Kyty back end only; off by default.
+
+### v1.4.9 defaults: GI probes off, foliage wind level 1
+
+Two speed options are on by default for 01.019 since v1.4.9. Each has a key to compare it in play and a switch to turn it off.
+
+- **Global-illumination probes off.** Indirect light is flatter (the probes' bounce light is gone); Sky Garden -3.5 ms per frame
+  on an M4 Pro. Shift+6 switches the probes on and off in play (the message shows `GI: ON` / `GI: OFF`). Off for a whole
+  session: `--env NPS5_ASTRO_GI_PROBES_OFF=0`.
+- **Foliage wind level 1.** Wind-moved plants are drawn without the game's own wind-displacement feedback store; the vertex
+  output is exact, and the GPU keeps its vertex reuse. Wind-heavy levels -6.7 to -18 ms per frame on an M5 (box 3: 43.1 -> 30.5
+  in one level, 51 -> 32.6 in another). Shift+7 picks the wind level (1 > 2 > 0; 0 is the game's own wind, 2 acts only while
+  STILL is on) and Shift+8 stops the wind (STILL); both need `--scenery-keys on`. Off: `--env KYTY_FOLIAGE_START=fast=0`.
+
+`nps5 cache prepare` builds every GI and foliage state, so these keys do not compile shaders in play.
 
 ### Bring your 01.007 save
 
