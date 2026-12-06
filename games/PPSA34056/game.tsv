@@ -9,6 +9,7 @@ engine	Snowdrop (Wwise 2022.1 and Havok 2023.2 linked into the eboot; Bink and W
 graphics	AGC; FSR3 and PSSR upscaler modules, ray tracing shader modules present
 build	01.000.000	eboot=d12f8848fdbf6210	canon=1df437974d0217fa	size=160871800	sdk=0x12000000	fake-signed SELF, folder export
 package	01.000.000
+lineage	bringup2	recomp=aae933f	first flips (150 s, no fault, ~400 flips at ~3 fps; frames still black: bindless heap images not enabled yet)
 stage	S0
 
 # ---- Back end ----
@@ -22,7 +23,7 @@ gpu_profile_ban	on
 run_secs	default=150	max=180
 blank_fail_s	150
 stall_fail_s	170
-cache	kind=journal
+cache	kind=kyplst	dir=player	app_ver=01.000.000
 
 # ---- Environment words ----
 env	NPS5_GPU=kyty	gpu=kyty	back end selector word
@@ -40,3 +41,8 @@ env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Ma
 # ---- Facts ----
 fact.content_version	01.000.000 (sce_sys/param.json contentVersion), master 01.00, SDK 12.00, system 13.60
 fact.pack	about 44.5 GiB as exported (Snowdrop sdf data files); a folder export, read only
+fact.translate	-allow-unsupported -cet-nop; 1571 lift chunks; 2 imports unresolved (sceFontGraphics drawup) after the HLE ports
+fact.kyty_route	129 of 129 seam exports bound with NPS5_KYTY_OPTIN_ROUTES=1 on a kyty_gpu with seam rows 142-145; 69 of 69 graphics imports in the table
+fact.warm_cache	cold start: first compile-idle at 68 s (243 builds); warm journal: 7 s, flips 28 -> 300-400 in the same 150 s
+fact.shaders	shader codes sit raw (AGC ELF) in 4 data archives, about 12,300 distinct; the list locates them by footer (export --scan); 2 are in the eboot
+fact.footprint_gb	13.2-13.7 in 150 s bring-up runs (cold Metal caches)
