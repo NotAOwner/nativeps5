@@ -35,6 +35,11 @@ env	NPS5_KYTY_OPTIN_ROUTES=1	gpu=kyty	bring-up: the 4 opt-in Kyty routes (GetPac
 env	NPS5_HLE2612=1	-	bring-up: the 12-26 HLE ports (4 AJM batch builders, sceAcm_Panner, one NpCppWebApi NID) answer as ported instead of the unbound 0 that NPS5_UNRESOLVED_RET0 titles keep
 env	NPS5_AJM5_STRICT=1	-	bring-up: sceAjmBatchJobDecode writes the full 24-byte PS5 sideband and decodes every ATRAC9 frame (opt-in, recomp hle 631706a)
 env	NPS5_ACM_CONTEXT_OK=1	-	sceAcm contexts succeed: with BAD_CONTEXT the audio engine never starts and the boot flow stays behind a black cover (ry_b15 black to present 2400; ry_b18 with it: the intro starts at ~145 s)
+env	KYTY_BINDLESS=1	gpu=kyty	bindless images (descriptor indexing): needed by KYTY_RUNTIME_IMAGES
+env	KYTY_BINDLESS_RECORD_RETRY=1	gpu=kyty	bindless bundle as tested (Insomniac preset words), ry_b8 on
+env	KYTY_HEAP_KEY_MASK=1	gpu=kyty	bindless bundle as tested, ry_b8 on
+env	KYTY_BINDLESS_3D_AS_ARRAY=1	gpu=kyty	bindless bundle as tested (one of the 4 kernels samples a 3D image), ry_b8 on
+env	KYTY_RUNTIME_IMAGES=1	gpu=kyty	4 compute kernels (3 software-RT BVH) read their T# through a 64-bit pointer heap at a runtime key: without it they are skipped ("descriptor computed at runtime without a BDA path"); ry_b8 on: 0 skipped
 env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the newest GPU family (as every Kyty title)
 env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up (default; never raised to make a scene pass); smaller Macs keep their own lower limit
 env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of the preset's counter-heap timestamps (refused by the env_forbidden row below)
