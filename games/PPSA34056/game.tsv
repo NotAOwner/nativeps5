@@ -1,0 +1,41 @@
+# PPSA34056 (PS5, Snowdrop engine, AGC graphics). Schema: games/schema.tsv. Bring-up only (pass 1, 2026-12-06): nothing is validated.
+# key<TAB>value, comments on their own lines. No game data: identifiers, counts and switches only.
+# Translator profile: ps5recomp profiles/PPSA34056.json (-allow-unsupported). Bring-up switches live here, default off for every other title.
+
+# ---- Identity ----
+title_id	PPSA34056
+name	Rayman Legends Retold
+engine	Snowdrop (Wwise 2022.1 and Havok 2023.2 linked into the eboot; Bink and WebM movie modules)
+graphics	AGC; FSR3 and PSSR upscaler modules, ray tracing shader modules present
+build	01.000.000	eboot=d12f8848fdbf6210	canon=1df437974d0217fa	size=160871800	sdk=0x12000000	fake-signed SELF, folder export
+package	01.000.000
+stage	S0
+
+# ---- Back end ----
+gpu	kyty
+preset	titles/kyty-preset.env
+window	1920x1080
+direct_mem_mib	13824
+gpu_profile_ban	on
+
+# ---- Timing / run limits ----
+run_secs	default=150	max=180
+blank_fail_s	150
+stall_fail_s	170
+cache	kind=journal
+
+# ---- Environment words ----
+env	NPS5_GPU=kyty	gpu=kyty	back end selector word
+env	NPS5_WINDOW_TITLE_NAME=Rayman	-	window title label
+env	NPS5_UNRESOLVED_RET0=1	-	bring-up: an import nobody implements returns 0 (and is reported) instead of aborting
+env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
+env	NPS5_KYTY_OPTIN_ROUTES=1	gpu=kyty	bring-up: the 4 opt-in Kyty routes (GetPacketSize, JumpPatchSetTarget_0300, UpdatePrimState, VideoOutLatencyControlWaitBeforeInput); AnyPS5's LatencyControl starts its own present device (SIGBUS in ProbeImportWriteProtection, ry_b2)
+env	NPS5_AJM5_STRICT=1	-	bring-up: sceAjmBatchJobDecode writes the full 24-byte PS5 sideband and decodes every ATRAC9 frame (opt-in, recomp hle 631706a)
+env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the newest GPU family (as every Kyty title)
+env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up (default; never raised to make a scene pass); smaller Macs keep their own lower limit
+env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of the preset's counter-heap timestamps (refused by the env_forbidden row below)
+env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac
+
+# ---- Facts ----
+fact.content_version	01.000.000 (sce_sys/param.json contentVersion), master 01.00, SDK 12.00, system 13.60
+fact.pack	about 44.5 GiB as exported (Snowdrop sdf data files); a folder export, read only
