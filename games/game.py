@@ -357,6 +357,13 @@ def check_profile(p, schema):
             E("game.tsv", None, "code=ue5 needs `env_required NPS5_UECVAR_LIST` (or `env_advised` where the title must run without it: without the cvar list NPS5_UECVAR_SET sets nothing)")
     tid = p.one("title_id")
     if tid and tid != p.id: E("game.tsv", None, "title_id %s does not match folder name %s" % (tid, p.id))
+    # Kyty reads KYTY_PIPELINE_LIST only with a cache title id ("Pipeline list: no title id ... ignored"): a Kyty profile
+    # with `cache kind=kyplst` but no `env ASTROHYBRID_CACHE_TITLE_ID=<title id>` row never replays its list (the warm
+    # starts then come from the journals alone).
+    if p.one("gpu") == "kyty" and "kind=kyplst" in cw and tid and \
+            not any(c and c[0] == "ASTROHYBRID_CACHE_TITLE_ID=%s" % tid for c in p.get("env")):
+        n = next((n for n, c in p.rows if c and c[0] == "cache"), 0)
+        W("game.tsv", n, "cache kind=kyplst needs `env ASTROHYBRID_CACHE_TITLE_ID=%s`: without it Kyty ignores the pipeline list" % tid)
     builds = p.builds()
     pk = p.one("package")
     if pk and builds and pk not in [b[0] for b in builds]:

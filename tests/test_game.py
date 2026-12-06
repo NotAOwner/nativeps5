@@ -66,6 +66,17 @@ class CheckTests(Base):
         errs, warns = self.check()
         self.assertEqual(errs, [])
 
+    def test_kyplst_needs_cache_title_id(self):
+        # a Kyty kyplst cache without the cache title id env row: the list is never replayed (warned)
+        _, warns = self.check(game_tsv=GAME + "cache\tkind=kyplst\tdir=player\n")
+        self.assertTrue(self.has(warns, "ASTROHYBRID_CACHE_TITLE_ID=PPSA00001"), warns)
+        _, warns = self.check(game_tsv=GAME + "cache\tkind=kyplst\tdir=player\nenv\tASTROHYBRID_CACHE_TITLE_ID=PPSA00001\tgpu=kyty\n")
+        self.assertFalse(self.has(warns, "ASTROHYBRID_CACHE_TITLE_ID"), warns)
+        _, warns = self.check(game_tsv=GAME + "cache\tkind=journal\tdir=player\n")
+        self.assertFalse(self.has(warns, "ASTROHYBRID_CACHE_TITLE_ID"), warns)
+        _, warns = self.check(game_tsv=GAME.replace("gpu\tkyty", "gpu\tanyps5") + "cache\tkind=kyplst\n")
+        self.assertFalse(self.has(warns, "ASTROHYBRID_CACHE_TITLE_ID"), warns)
+
     def test_cache_kinds(self):
         # uewarmC: kind=journal is valid (with dir=player), kind=foo is still refused
         for row, ok in (("cache\tkind=journal\n", True), ("cache\tkind=kyplst\tdir=player\tlimit_mb=448\n", True), ("cache\tkind=none\n", True),
