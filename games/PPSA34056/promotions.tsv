@@ -1,0 +1,10 @@
+format	nps5-promotions	1
+# title	word=value	verdict	evidence (doc name + run tags, no paths)	decided	status	owner	note
+# Register of validated (or rejected) settings. Rules: docs/promotion.md. Check: python3 -I scripts/nps5lib/profdrift.py check <title>
+PPSA34056	KYTY_BINDLESS=1	KEEP	ppsa34056-rayman section 3/4 item 6; ry_b8 ry_b12..ry_b18 (bundle: 4 skipped kernels -> 0, no new fault)	2026-12-06	pending	rayman-agent	codegen switches: the player cache recompiles once
+PPSA34056	KYTY_BINDLESS_RECORD_RETRY=1	KEEP	ppsa34056-rayman section 3/4 item 6; ry_b8 ry_b12..ry_b18 (bundle: 4 skipped kernels -> 0, no new fault)	2026-12-06	pending	rayman-agent	codegen switches: the player cache recompiles once
+PPSA34056	KYTY_HEAP_KEY_MASK=1	KEEP	ppsa34056-rayman section 3/4 item 6; ry_b8 ry_b12..ry_b18 (bundle: 4 skipped kernels -> 0, no new fault)	2026-12-06	pending	rayman-agent	codegen switches: the player cache recompiles once
+PPSA34056	KYTY_BINDLESS_3D_AS_ARRAY=1	KEEP	ppsa34056-rayman section 3/4 item 6; ry_b8 ry_b12..ry_b18 (bundle: 4 skipped kernels -> 0, no new fault)	2026-12-06	pending	rayman-agent	codegen switches: the player cache recompiles once
+PPSA34056	KYTY_RUNTIME_IMAGES=1	KEEP	ppsa34056-rayman section 3/4 item 6; ry_b8 ry_b12..ry_b18 (bundle: 4 skipped kernels -> 0, no new fault)	2026-12-06	pending	rayman-agent	codegen switches: the player cache recompiles once
+PPSA34056	NPS5_ACM_CONTEXT_OK=1	KEEP	ppsa34056-rayman section 4 item 7; ry_b15 (without: black to present 2400) vs ry_b18 (with: intro starts ~145 s)	2026-12-06	pending	rayman-agent	same word as PPSA28997
+PPSA34056	ASTROHYBRID_CACHE_TITLE_ID=PPSA34056	KEEP	profile check (games/game.py warning); list replay to be confirmed on the next player-path run	2026-12-06	pending	rayman-agent	cache id word as the other Kyty titles
