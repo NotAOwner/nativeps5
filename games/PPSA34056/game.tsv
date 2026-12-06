@@ -48,6 +48,7 @@ env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the 
 env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up (default; never raised to make a scene pass); smaller Macs keep their own lower limit
 env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of the preset's counter-heap timestamps (refused by the env_forbidden row below)
 env	NPS5_RY_VP9_HOST=vt	-	the movies (VP9) decode in the VideoToolbox hardware decoder through the recomp VP9 host shims instead of the guest libvpx (needs the -mwaitx-pause translation, recomp c49bc19, = 2062c17 here: the guest barrier waits with MONITORX/MWAITX); ry_vp9a/b/c clean 180 s, probe + re-create per clip, the logo movie advances (ry_vp9c dumps)
+env	KYTY_KILL_EXITS_SHADERS=227b56e1c9a0820d	gpu=kyty	the health-warning text pixel shader: its shared discard exits (kill inside a nested loop) left the structurizer to the CFG dispatcher (661 function variables, 274-591 ms per UI commit, a GPU hog over the whole warning); the switch gives every kill its own exit so the shader structures (needs Kyty nps5-one-kyty-rayman-cfg 3675868f20 or later, lib rayman-cfg / rayman5): UI commit 7.4-7.9 ms (ry_ktx2, ry_boot1), text identical (ry_boot1 vs ry_vp9c warning frames: same glyphs and layout, text masks differ only at faded edges)
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac
 
 # ---- Facts ----
