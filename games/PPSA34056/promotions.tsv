@@ -9,3 +9,4 @@ PPSA34056	KYTY_RUNTIME_IMAGES=1	KEEP	ppsa34056-rayman section 3/4 item 6; ry_b8 
 PPSA34056	NPS5_ACM_CONTEXT_OK=1	KEEP	ppsa34056-rayman section 4 item 7; ry_b15 (without: black to present 2400) vs ry_b18 (with: intro starts ~145 s)	2026-12-06	pending	rayman-agent	same word as PPSA28997
 PPSA34056	ASTROHYBRID_CACHE_TITLE_ID=PPSA34056	KEEP	profile check (games/game.py warning); list replay to be confirmed on the next player-path run	2026-12-06	pending	rayman-agent	cache id word as the other Kyty titles
 PPSA34056	NPS5_AJM_OPUS=1	KEEP	ppsa34056-rayman section 4 item 7; ajm_opus_unit + ajm_unit OK; run evidence pending (next player-path run)	2026-12-06	pending	rayman-agent	opus port 4531584 (cherry-pick cb9ef81)
+PPSA34056	NPS5_SAVEDATA_PREPARE_RW=1	KEEP	ppsa34056-rayman section 3; ry_b19 (dialog "Failed to mount file system") vs ry_b20/ry_b21 (save flow passes, health warning reached)	2026-12-06	pending	rayman-agent	same word as PPSA28997
