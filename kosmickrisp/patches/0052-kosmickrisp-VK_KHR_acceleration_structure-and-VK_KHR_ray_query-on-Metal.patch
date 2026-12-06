@@ -1,12 +1,13 @@
-From 2d2c0c04c7e825632842a1e21cb5ed446046d18c Mon Sep 17 00:00:00 2001
-From: computerguy526 <355510486+computerguy526@users.noreply.github.com>
-Date: Sun, 6 Dec 2026 09:47:18 -0600
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: AsynchronousAI <72946059+AsynchronousAI@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 16:26:53 -0600
 Subject: [PATCH] kosmickrisp: VK_KHR_acceleration_structure and
  VK_KHR_ray_query on Metal
 
 Hardware ray tracing for Vulkan applications, backed by Metal's
-MTLAccelerationStructure (Apple GPU family 9 and later, off with
-KK_RAYTRACING=0).
+MTLAccelerationStructure. Only on Apple GPU family 9 and later (M3+): M1/M2
+report supportsRaytracing but have no ray tracing hardware. KK_RAYTRACING=0
+hides it.
 
 Shaders: SPIR-V ray queries reach NIR as rq_* intrinsics on ray_query
 variables. msl_nir_lower_ray_queries numbers the variables and turns the
@@ -25,38 +26,51 @@ half/snorm16 vertices, 16/32 bit or no indices, optional transform). Top-level
 builds read instances in the Vulkan layout, which a small NIR kernel converts
 on the GPU to Metal's indirect instance descriptors (row-major matrices).
 
-Not supported yet: AABB geometry, updates (built again), compaction, copies,
-host builds, arrays of instance pointers.
+Facing follows Vulkan: Metal's default clockwise winding, the per-instance
+counter-clockwise option for TRIANGLE_FLIP_FACING (checked against lavapipe's
+reference intersection). Ray flags read back, object-space ray origin and
+direction, SkipTriangles (nothing to find) are supported; a ray query value
+Metal does not expose fails the shader instead of reading as zero.
 
-tests/raytracing/ holds a Vulkan ray query test (two instances, indexed and
-non-indexed geometry, custom indices, miss, opaque and non-opaque queries).
+Not supported: AABB geometry, arrays of instance pointers, updates (built
+again), compaction, copies, serialization, property queries, indirect and
+host builds. Each logs once and fails (the command buffer's error or
+VK_ERROR_FEATURE_NOT_PRESENT) instead of leaving a structure unbuilt. A
+structure is a Metal object of its own: the application's backing memory is
+allocated as well but unused.
+
+kosmickrisp/tests/raytracing (nativeps5) covers the descriptor and device
+address TLAS paths, indexed and non-indexed geometry, custom indices, a null
+BLAS reference, a NaN-vertex triangle, a rotated instance, the instance mask,
+several BLASes, culling and flipped facing, ray flags, SkipTriangles and a
+MODE_UPDATE rebuild.
 
 Generated-by: LLM
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/kosmickrisp/bridge/meson.build            |   2 +
- src/kosmickrisp/bridge/mtl_accel.h            |  66 ++++
- src/kosmickrisp/bridge/mtl_accel.m            | 149 ++++++++
+ src/kosmickrisp/bridge/mtl_accel.h            |  67 +++
+ src/kosmickrisp/bridge/mtl_accel.m            | 151 ++++++
  src/kosmickrisp/bridge/mtl_bridge.h           |   1 +
- src/kosmickrisp/bridge/stubs/mtl_accel.c      |  27 ++
+ src/kosmickrisp/bridge/stubs/mtl_accel.c      |  27 +
  src/kosmickrisp/compiler/meson.build          |   1 +
- .../compiler/msl_nir_lower_ray_query.c        | 124 +++++++
+ .../compiler/msl_nir_lower_ray_query.c        | 124 +++++
  src/kosmickrisp/compiler/msl_private.h        |   4 +
- src/kosmickrisp/compiler/msl_type_inference.c |  43 +++
- src/kosmickrisp/compiler/nir_to_msl.c         | 183 ++++++++++
- src/kosmickrisp/vulkan/kk_accel.c             | 326 ++++++++++++++++++
+ src/kosmickrisp/compiler/msl_type_inference.c |  43 ++
+ src/kosmickrisp/compiler/nir_to_msl.c         | 213 ++++++++
+ src/kosmickrisp/vulkan/kk_accel.c             | 477 ++++++++++++++++++
  src/kosmickrisp/vulkan/kk_accel.h             |  32 ++
  src/kosmickrisp/vulkan/kk_cmd_buffer.h        |   4 +
- src/kosmickrisp/vulkan/kk_cmd_meta.c          | 151 ++++++++
- src/kosmickrisp/vulkan/kk_descriptor_set.c    |  27 ++
+ src/kosmickrisp/vulkan/kk_cmd_meta.c          | 151 ++++++
+ src/kosmickrisp/vulkan/kk_descriptor_set.c    |  27 +
  .../vulkan/kk_descriptor_set_layout.c         |   5 +
  src/kosmickrisp/vulkan/kk_device.c            |   4 +
  src/kosmickrisp/vulkan/kk_device.h            |  10 +
  .../vulkan/kk_nir_lower_descriptors.c         |  10 +
- src/kosmickrisp/vulkan/kk_physical_device.c   |  22 ++
+ src/kosmickrisp/vulkan/kk_physical_device.c   |  24 +
  src/kosmickrisp/vulkan/kk_physical_device.h   |   2 +
- src/kosmickrisp/vulkan/meson.build            |   1 +
- 22 files changed, 1194 insertions(+)
+ src/kosmickrisp/vulkan/meson.build            |   2 +
+ 22 files changed, 1381 insertions(+)
  create mode 100644 src/kosmickrisp/bridge/mtl_accel.h
  create mode 100644 src/kosmickrisp/bridge/mtl_accel.m
  create mode 100644 src/kosmickrisp/bridge/stubs/mtl_accel.c
@@ -86,10 +100,10 @@ index 62ea229..8382ce3 100644
      'stubs/mtl_buffer.c',
 diff --git a/src/kosmickrisp/bridge/mtl_accel.h b/src/kosmickrisp/bridge/mtl_accel.h
 new file mode 100644
-index 0000000..7fc76c8
+index 0000000..dfaddec
 --- /dev/null
 +++ b/src/kosmickrisp/bridge/mtl_accel.h
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,67 @@
 +/*
 + * nps5: hardware ray tracing bridge (MTLAccelerationStructure, Metal 4 builds).
 + * SPDX-License-Identifier: MIT
@@ -111,7 +125,8 @@ index 0000000..7fc76c8
 +   uint64_t vertex_len;
 +   uint32_t vertex_stride;
 +   uint32_t vertex_format; /* enum mtl_rt_vertex_format */
-+   uint64_t index_addr;    /* 0 = no index buffer */
++   bool indexed;           /* an index buffer (set for size queries too, where addresses are 0) */
++   uint64_t index_addr;
 +   uint64_t index_len;
 +   uint32_t index_type; /* 0 = uint16, 1 = uint32 */
 +   uint32_t triangle_count;
@@ -158,10 +173,10 @@ index 0000000..7fc76c8
 +#endif /* MTL_ACCEL_H */
 diff --git a/src/kosmickrisp/bridge/mtl_accel.m b/src/kosmickrisp/bridge/mtl_accel.m
 new file mode 100644
-index 0000000..dbf25a6
+index 0000000..ee50662
 --- /dev/null
 +++ b/src/kosmickrisp/bridge/mtl_accel.m
-@@ -0,0 +1,149 @@
+@@ -0,0 +1,151 @@
 +/*
 + * nps5: hardware ray tracing bridge (MTLAccelerationStructure, Metal 4 builds).
 + * SPDX-License-Identifier: MIT
@@ -194,7 +209,7 @@ index 0000000..dbf25a6
 +      g.vertexBuffer = (MTL4BufferRange){tris[i].vertex_addr, tris[i].vertex_len};
 +      g.vertexFormat = vertex_format(tris[i].vertex_format);
 +      g.vertexStride = tris[i].vertex_stride;
-+      if (tris[i].index_addr) {
++      if (tris[i].indexed) {
 +         g.indexBuffer = (MTL4BufferRange){tris[i].index_addr, tris[i].index_len};
 +         g.indexType = tris[i].index_type ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
 +      }
@@ -264,7 +279,9 @@ index 0000000..dbf25a6
 +mtl_rt_new_accel(mtl_device *dev, uint64_t size)
 +{
 +   @autoreleasepool {
-+      return [[(id<MTLDevice>)dev newAccelerationStructureWithSize:size] retain];
++      /* new... returns a +1 object: the one mtl_release() in vkDestroyAccelerationStructureKHR
++       * frees it. */
++      return [(id<MTLDevice>)dev newAccelerationStructureWithSize:size];
 +   }
 +}
 +
@@ -574,10 +591,18 @@ index f0bbd9b..f5a0bbc 100644
        set_type(types, &instr->def, TYPE_SAMPLER);
        break;
 diff --git a/src/kosmickrisp/compiler/nir_to_msl.c b/src/kosmickrisp/compiler/nir_to_msl.c
-index ae44011..39fff0a 100644
+index ae44011..0f5b662 100644
 --- a/src/kosmickrisp/compiler/nir_to_msl.c
 +++ b/src/kosmickrisp/compiler/nir_to_msl.c
-@@ -1342,6 +1342,141 @@ global_access_qualifier(struct nir_to_msl_ctx *ctx,
+@@ -4,6 +4,7 @@
+  * SPDX-License-Identifier: MIT
+  */
+ 
++#include "util/log.h"
+ #include <inttypes.h>
+ #include "util/simple_mtx.h"
+ #include <stdlib.h>
+@@ -1342,6 +1343,168 @@ global_access_qualifier(struct nir_to_msl_ctx *ctx,
     return access & ACCESS_COHERENT ? "coherent device" : "device";
  }
  
@@ -612,8 +637,20 @@ index ae44011..39fff0a 100644
 +   P_IND(ctx, "uint kk_rf = ");
 +   src_to_msl(ctx, &instr->src[2]);
 +   P(ctx, ";\n");
++   /* The flags as given, for rayQueryGetRayFlagsEXT. */
++   P_IND(ctx, "kk_rqf[");
++   src_to_msl(ctx, &instr->src[0]);
++   P(ctx, "] = kk_rf;\n");
++   /* SkipTrianglesKHR: only triangle geometry exists, so nothing can be found
++    * (an empty interval). SkipAABBsKHR has nothing to skip. */
++   P_IND(ctx, "if (kk_rf & 0x100u) { kk_ray.min_distance = 1.0f; kk_ray.max_distance = 0.0f; }\n");
 +   P_IND(ctx, "intersection_params kk_ip;\n");
-+   P_IND(ctx, "kk_ip.set_triangle_front_facing_winding(winding::counterclockwise);\n");
++   /* Facing: Metal's default (clockwise) winding gives Vulkan's front face, the
++    * sign of the determinant in the ray-triangle test (checked against lavapipe's
++    * reference, lvp_nir_ray_tracing.c, in kosmickrisp/tests/raytracing). An
++    * instance with TRIANGLE_FLIP_FACING sets Metal's counter-clockwise option
++    * (kk_meta_convert_rt_instances), which overrides this. */
++   P_IND(ctx, "kk_ip.set_triangle_front_facing_winding(winding::clockwise);\n");
 +   P_IND(ctx, "if (kk_rf & 1u) kk_ip.force_opacity(forced_opacity::opaque);\n");
 +   P_IND(ctx, "if (kk_rf & 2u) kk_ip.force_opacity(forced_opacity::non_opaque);\n");
 +   P_IND(ctx, "if (kk_rf & 4u) kk_ip.accept_any_intersection(true);\n");
@@ -699,18 +736,33 @@ index ae44011..39fff0a 100644
 +      rq_ref(ctx, &instr->src[0]);
 +      P(ctx, ".get_world_space_ray_direction()");
 +      break;
-+   case nir_ray_query_value_intersection_object_ray_direction:
-+   case nir_ray_query_value_intersection_object_ray_origin:
 +   case nir_ray_query_value_world_ray_origin:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_world_space_ray_origin()");
++      break;
++   case nir_ray_query_value_intersection_object_ray_origin:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_ray_origin()", c);
++      break;
++   case nir_ray_query_value_intersection_object_ray_direction:
++      rq_ref(ctx, &instr->src[0]);
++      P(ctx, ".get_%s_ray_direction()", c);
++      break;
++   case nir_ray_query_value_flags:
++      P(ctx, "kk_rqf[");
++      src_to_msl(ctx, &instr->src[0]);
++      P(ctx, "]");
++      break;
++   case nir_ray_query_value_intersection_candidate_aabb_opaque:
++      /* Only triangle geometry: there is never a bounding-box candidate. */
++      P(ctx, "false");
++      break;
 +   default:
-+      /* Not exposed by Metal's intersection_query (zero). */
-+      if (instr->intrinsic == nir_intrinsic_rq_load &&
-+          nir_intrinsic_ray_query_value(instr) == nir_ray_query_value_world_ray_origin) {
-+         rq_ref(ctx, &instr->src[0]);
-+         P(ctx, ".get_world_space_ray_origin()");
-+      } else {
-+         P(ctx, "%s(0)", zero);
-+      }
++      /* Not exposed by Metal's intersection_query: refuse the shader (the MSL does not
++       * compile) instead of returning a value that could pass silently. */
++      mesa_loge("kk: ray query value %u is not supported",
++                (unsigned)nir_intrinsic_ray_query_value(instr));
++      P(ctx, "kk_unsupported_ray_query_value_%u", (unsigned)nir_intrinsic_ray_query_value(instr));
 +      break;
 +   }
 +   P(ctx, ";\n");
@@ -719,7 +771,7 @@ index ae44011..39fff0a 100644
  static void
  intrinsic_to_msl(struct nir_to_msl_ctx *ctx, nir_intrinsic_instr *instr)
  {
-@@ -1832,6 +1967,29 @@ intrinsic_to_msl(struct nir_to_msl_ctx *ctx, nir_intrinsic_instr *instr)
+@@ -1832,6 +1995,29 @@ intrinsic_to_msl(struct nir_to_msl_ctx *ctx, nir_intrinsic_instr *instr)
                            instr->num_components);
        P(ctx, ";\n");
        break;
@@ -749,7 +801,7 @@ index ae44011..39fff0a 100644
     case nir_intrinsic_load_texture_handle_kk:
     case nir_intrinsic_load_depth_texture_kk:
        P(ctx, "*(constant ");
-@@ -2940,6 +3098,7 @@ msl_preprocess_nir_opt(struct nir_shader *nir, uint32_t msl_opt)
+@@ -2940,6 +3126,7 @@ msl_preprocess_nir_opt(struct nir_shader *nir, uint32_t msl_opt)
        NIR_PASS(_, nir, nir_lower_io_vars_to_temporaries,
                 nir_shader_get_entrypoint(nir), nir_var_shader_out);
     NIR_PASS(_, nir, nir_lower_global_vars_to_local);
@@ -757,7 +809,7 @@ index ae44011..39fff0a 100644
     NIR_PASS(_, nir, nir_split_var_copies);
     NIR_PASS(_, nir, nir_split_struct_vars, nir_var_function_temp);
     NIR_PASS(_, nir, nir_split_array_vars, nir_var_function_temp);
-@@ -3303,12 +3462,34 @@ nir_to_msl(nir_shader *shader, struct nir_to_msl_options *options)
+@@ -3303,12 +3490,34 @@ nir_to_msl(nir_shader *shader, struct nir_to_msl_options *options)
        }
     }
  
@@ -792,21 +844,23 @@ index ae44011..39fff0a 100644
     if (ctx.loop_cap) {
        char *helpers = msl_loop_cap_helpers(NULL, ctx.loop_cap);
        P(&ctx, "%s", helpers);
-@@ -3353,6 +3534,8 @@ nir_to_msl(nir_shader *shader, struct nir_to_msl_options *options)
+@@ -3353,6 +3562,10 @@ nir_to_msl(nir_shader *shader, struct nir_to_msl_options *options)
  
     msl_emit_output_var(&ctx, shader);
     emit_local_vars(&ctx, shader);
-+   if (ctx.rq_count)
++   if (ctx.rq_count) {
 +      P_IND(&ctx, "intersection_query<instancing, triangle_data> kk_rq[%u];\n", ctx.rq_count);
++      P_IND(&ctx, "uint kk_rqf[%u];\n", ctx.rq_count);
++   }
     if (ctx.loop_cap && ctx.loop_sites.count > ctx.loop_sites.barrier_count)
        P_IND(&ctx, "uint kk_lg = 0u;\n");
     predeclare_ssa_values(&ctx, impl);
 diff --git a/src/kosmickrisp/vulkan/kk_accel.c b/src/kosmickrisp/vulkan/kk_accel.c
 new file mode 100644
-index 0000000..13837fa
+index 0000000..8268844
 --- /dev/null
 +++ b/src/kosmickrisp/vulkan/kk_accel.c
-@@ -0,0 +1,326 @@
+@@ -0,0 +1,477 @@
 +/*
 + * nps5: VK_KHR_acceleration_structure on Metal (MTLAccelerationStructure).
 + *
@@ -820,7 +874,13 @@ index 0000000..13837fa
 + *
 + * Supported: triangle geometry (float3/float2/half/snorm16 vertices, 16/32 bit
 + * or no indices, optional transform), instance arrays. Not supported: AABB
-+ * geometry, updates (treated as builds), compaction, copies, host builds.
++ * geometry, arrays of instance pointers, updates (treated as builds),
++ * compaction, copies, serialization, property queries, indirect and host builds
++ * (each logs once and fails, see kk_accel_refuse).
++ *
++ * Memory: a structure is a separate Metal object of the requested size; the
++ * application's backing buffer of accelerationStructureSize bytes is only its
++ * identity and stays unused, so the memory is allocated twice.
 + *
 + * SPDX-License-Identifier: MIT
 + */
@@ -838,7 +898,22 @@ index 0000000..13837fa
 +#include "vk_alloc.h"
 +#include "vk_log.h"
 +
++#include "util/log.h"
++
 +#define KK_ACCEL_SLOT_BYTES 16u
++
++/* An unsupported request: logged once per kind, and the command buffer fails
++ * (vkEndCommandBuffer returns the error) rather than leaving a structure
++ * unbuilt without a word. */
++#define kk_accel_refuse(cmd, result, ...)                                      \
++   do {                                                                        \
++      static bool _logged;                                                     \
++      if (!_logged) {                                                          \
++         _logged = true;                                                       \
++         mesa_logw(__VA_ARGS__);                                               \
++      }                                                                        \
++      vk_command_buffer_set_error(&(cmd)->vk, (result));                       \
++   } while (0)
 +#define KK_ACCEL_SLOT_CAPACITY (64u * 1024u)
 +
 +static VkResult
@@ -997,8 +1072,8 @@ index 0000000..13837fa
 +   *pCompatibility = VK_ACCELERATION_STRUCTURE_COMPATIBILITY_INCOMPATIBLE_KHR;
 +}
 +
-+/* Fills Metal triangle descriptors for a bottom-level build; `build` false:
-+ * counts only (size query: addresses are zero). Returns the geometry count
++/* Fills Metal triangle descriptors for a bottom-level build; `ranges` NULL:
++ * a size query (addresses are zero, the layout is the build's). Returns the geometry count
 + * (triangle geometries only). */
 +static uint32_t
 +fill_triangles(const VkAccelerationStructureBuildGeometryInfoKHR *info,
@@ -1018,9 +1093,12 @@ index 0000000..13837fa
 +      o->triangle_count = counts ? counts[g] : ranges[g].primitiveCount;
 +      o->opaque = (geom->flags & VK_GEOMETRY_OPAQUE_BIT_KHR) != 0;
 +      o->allow_duplicate_any_hit = !(geom->flags & VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR);
++      /* The size query describes the geometry as the build will (indexed or not, index type). */
++      const bool indexed = t->indexType != VK_INDEX_TYPE_NONE_KHR;
++      o->indexed = indexed;
++      o->index_type = t->indexType == VK_INDEX_TYPE_UINT32 ? 1 : 0;
 +      if (ranges) {
 +         const VkAccelerationStructureBuildRangeInfoKHR *r = &ranges[g];
-+         const bool indexed = t->indexType != VK_INDEX_TYPE_NONE_KHR;
 +         uint64_t vbase = t->vertexData.deviceAddress +
 +                          (uint64_t)r->firstVertex * o->vertex_stride;
 +         if (!indexed)
@@ -1029,7 +1107,6 @@ index 0000000..13837fa
 +         o->vertex_len = ((uint64_t)t->maxVertex + 1u) * o->vertex_stride;
 +         if (indexed) {
 +            const unsigned isz = t->indexType == VK_INDEX_TYPE_UINT32 ? 4 : 2;
-+            o->index_type = t->indexType == VK_INDEX_TYPE_UINT32 ? 1 : 0;
 +            o->index_addr = t->indexData.deviceAddress + r->primitiveOffset;
 +            o->index_len = (uint64_t)r->primitiveCount * 3u * isz;
 +         } else {
@@ -1089,16 +1166,23 @@ index 0000000..13837fa
 +            continue;
 +         const VkAccelerationStructureGeometryKHR *geom = build_geometry(info, 0);
 +         if (geom->geometryType != VK_GEOMETRY_TYPE_INSTANCES_KHR ||
-+             geom->geometry.instances.arrayOfPointers)
++             geom->geometry.instances.arrayOfPointers) {
++            kk_accel_refuse(cmd, VK_ERROR_FEATURE_NOT_PRESENT,
++                            "kk: top-level build with arrayOfPointers instances is not "
++                            "supported; the structure is not built");
 +            continue;
++         }
 +         const uint32_t count = ranges[0].primitiveCount;
 +         const uint64_t src = geom->geometry.instances.data.deviceAddress +
 +                              ranges[0].primitiveOffset;
 +         mtl_rt_tlas_sizes(dev->mtl_handle, count, &as_size, &scratch_size);
 +
 +         struct kk_ptr records = kk_pool_alloc(cmd, MAX2(count, 1u) * MTL_RT_INSTANCE_STRIDE, 16);
-+         if (!records.gpu)
-+            return;
++         if (!records.gpu) {
++            kk_accel_refuse(cmd, VK_ERROR_OUT_OF_DEVICE_MEMORY,
++                            "kk: no memory for the instance records of a top-level build");
++            continue;
++         }
 +         mtl_compute_encoder *enc = cs_get_compute(cmd);
 +         mtl_rt_barrier(enc, MTL_STAGE_DISPATCH | MTL_STAGE_BLIT |
 +                                                  MTL_STAGE_ACCELERATION_STRUCTURE,
@@ -1113,9 +1197,16 @@ index 0000000..13837fa
 +      } else {
 +         struct mtl_rt_triangles *tris =
 +            calloc(MAX2(info->geometryCount, 1u), sizeof(*tris));
-+         if (!tris)
-+            return;
++         if (!tris) {
++            kk_accel_refuse(cmd, VK_ERROR_OUT_OF_HOST_MEMORY,
++                            "kk: no memory for a bottom-level build");
++            continue;
++         }
 +         uint32_t n = fill_triangles(info, NULL, ranges, tris);
++         if (n != info->geometryCount)
++            kk_accel_refuse(cmd, VK_ERROR_FEATURE_NOT_PRESENT,
++                            "kk: AABB geometry is not supported; only the triangle "
++                            "geometries of the build are built");
 +         if (n) {
 +            mtl_rt_blas_sizes(dev->mtl_handle, tris, n, &as_size, &scratch_size);
 +            mtl_compute_encoder *enc = cs_get_compute(cmd);
@@ -1132,6 +1223,120 @@ index 0000000..13837fa
 +      mtl_rt_barrier(enc, MTL_STAGE_ACCELERATION_STRUCTURE,
 +                                       MTL_STAGE_ACCELERATION_STRUCTURE | MTL_STAGE_DISPATCH);
 +   }
++}
++
++/* Copies, compaction, serialization, property queries, indirect builds and host
++ * builds are not implemented. A call logs once and fails: the command buffer's
++ * error, or VK_ERROR_FEATURE_NOT_PRESENT (accelerationStructureHostCommands is
++ * not advertised). */
++
++VKAPI_ATTR void VKAPI_CALL
++kk_CmdBuildAccelerationStructuresIndirectKHR(
++   VkCommandBuffer commandBuffer, uint32_t infoCount,
++   const VkAccelerationStructureBuildGeometryInfoKHR *pInfos,
++   const VkDeviceAddress *pIndirectDeviceAddresses, const uint32_t *pIndirectStrides,
++   const uint32_t *const *ppMaxPrimitiveCounts)
++{
++   VK_FROM_HANDLE(kk_cmd_buffer, cmd, commandBuffer);
++   kk_accel_refuse(cmd, VK_ERROR_FEATURE_NOT_PRESENT,
++                   "kk: vkCmdBuildAccelerationStructuresIndirectKHR is not supported");
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_CmdCopyAccelerationStructureKHR(VkCommandBuffer commandBuffer,
++                                   const VkCopyAccelerationStructureInfoKHR *pInfo)
++{
++   VK_FROM_HANDLE(kk_cmd_buffer, cmd, commandBuffer);
++   kk_accel_refuse(cmd, VK_ERROR_FEATURE_NOT_PRESENT,
++                   "kk: vkCmdCopyAccelerationStructureKHR is not supported");
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_CmdCopyAccelerationStructureToMemoryKHR(
++   VkCommandBuffer commandBuffer, const VkCopyAccelerationStructureToMemoryInfoKHR *pInfo)
++{
++   VK_FROM_HANDLE(kk_cmd_buffer, cmd, commandBuffer);
++   kk_accel_refuse(cmd, VK_ERROR_FEATURE_NOT_PRESENT,
++                   "kk: vkCmdCopyAccelerationStructureToMemoryKHR is not supported");
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_CmdCopyMemoryToAccelerationStructureKHR(
++   VkCommandBuffer commandBuffer, const VkCopyMemoryToAccelerationStructureInfoKHR *pInfo)
++{
++   VK_FROM_HANDLE(kk_cmd_buffer, cmd, commandBuffer);
++   kk_accel_refuse(cmd, VK_ERROR_FEATURE_NOT_PRESENT,
++                   "kk: vkCmdCopyMemoryToAccelerationStructureKHR is not supported");
++}
++
++VKAPI_ATTR void VKAPI_CALL
++kk_CmdWriteAccelerationStructuresPropertiesKHR(
++   VkCommandBuffer commandBuffer, uint32_t accelerationStructureCount,
++   const VkAccelerationStructureKHR *pAccelerationStructures, VkQueryType queryType,
++   VkQueryPool queryPool, uint32_t firstQuery)
++{
++   VK_FROM_HANDLE(kk_cmd_buffer, cmd, commandBuffer);
++   kk_accel_refuse(cmd, VK_ERROR_FEATURE_NOT_PRESENT,
++                   "kk: vkCmdWriteAccelerationStructuresPropertiesKHR (query type %d) is not "
++                   "supported",
++                   (int)queryType);
++}
++
++#define kk_accel_refuse_host(dev, ...)                                         \
++   do {                                                                        \
++      static bool _logged;                                                     \
++      if (!_logged) {                                                          \
++         _logged = true;                                                       \
++         mesa_logw(__VA_ARGS__);                                               \
++      }                                                                        \
++      return vk_error(dev, VK_ERROR_FEATURE_NOT_PRESENT);                      \
++   } while (0)
++
++VKAPI_ATTR VkResult VKAPI_CALL
++kk_BuildAccelerationStructuresKHR(
++   VkDevice _device, VkDeferredOperationKHR deferredOperation, uint32_t infoCount,
++   const VkAccelerationStructureBuildGeometryInfoKHR *pInfos,
++   const VkAccelerationStructureBuildRangeInfoKHR *const *ppBuildRangeInfos)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++   kk_accel_refuse_host(dev, "kk: host acceleration structure builds are not supported");
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++kk_CopyAccelerationStructureKHR(VkDevice _device, VkDeferredOperationKHR deferredOperation,
++                                const VkCopyAccelerationStructureInfoKHR *pInfo)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++   kk_accel_refuse_host(dev, "kk: host acceleration structure copies are not supported");
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++kk_CopyAccelerationStructureToMemoryKHR(VkDevice _device,
++                                        VkDeferredOperationKHR deferredOperation,
++                                        const VkCopyAccelerationStructureToMemoryInfoKHR *pInfo)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++   kk_accel_refuse_host(dev, "kk: host acceleration structure serialization is not supported");
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++kk_CopyMemoryToAccelerationStructureKHR(VkDevice _device,
++                                        VkDeferredOperationKHR deferredOperation,
++                                        const VkCopyMemoryToAccelerationStructureInfoKHR *pInfo)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++   kk_accel_refuse_host(dev, "kk: host acceleration structure deserialization is not supported");
++}
++
++VKAPI_ATTR VkResult VKAPI_CALL
++kk_WriteAccelerationStructuresPropertiesKHR(
++   VkDevice _device, uint32_t accelerationStructureCount,
++   const VkAccelerationStructureKHR *pAccelerationStructures, VkQueryType queryType,
++   size_t dataSize, void *pData, size_t stride)
++{
++   VK_FROM_HANDLE(kk_device, dev, _device);
++   kk_accel_refuse_host(dev, "kk: acceleration structure property queries (compacted size, "
++                             "serialization size) are not supported");
 +}
 diff --git a/src/kosmickrisp/vulkan/kk_accel.h b/src/kosmickrisp/vulkan/kk_accel.h
 new file mode 100644
@@ -1187,7 +1392,7 @@ index d4e7473..24fd47e 100644
                              uint32_t alignment);
  
 diff --git a/src/kosmickrisp/vulkan/kk_cmd_meta.c b/src/kosmickrisp/vulkan/kk_cmd_meta.c
-index de7df0b..473e7a0 100644
+index de7df0b..660307c 100644
 --- a/src/kosmickrisp/vulkan/kk_cmd_meta.c
 +++ b/src/kosmickrisp/vulkan/kk_cmd_meta.c
 @@ -13,6 +13,8 @@
@@ -1258,9 +1463,9 @@ index de7df0b..473e7a0 100644
 +      nir_def *flags = nir_ushr_imm(b, w13, 24);
 +      /* Vulkan: 1 cull disable, 2 flip facing, 4 opaque, 8 non-opaque.
 +       * Metal:  1 cull disable, 2 counter-clockwise front face, 4, 8. Vulkan's
-+       * front face is counter-clockwise unless flipped, so bit 1 is the inverse. */
-+      nir_def *opts = nir_ior(b, nir_iand_imm(b, flags, 0xd),
-+                              nir_ixor(b, nir_iand_imm(b, flags, 2), nir_imm_int(b, 2)));
++       * front face is Metal's default (clockwise) winding unless flipped (see
++       * rq_initialize_to_msl), so the bits carry over unchanged. */
++      nir_def *opts = nir_iand_imm(b, flags, 0xf);
 +
 +      nir_def *is_null = nir_ieq_imm(b, ref, 0);
 +      nir_def *safe_ref = nir_bcsel(b, is_null, nir_iadd_imm(b, src, 56), ref);
@@ -1502,7 +1707,7 @@ index 8d44b3c..fecad45 100644
        assert(binding_layout->stride > 0);
        nir_def *desc_ubo_offset =
 diff --git a/src/kosmickrisp/vulkan/kk_physical_device.c b/src/kosmickrisp/vulkan/kk_physical_device.c
-index 477bc8d..a66090c 100644
+index 477bc8d..22bf22c 100644
 --- a/src/kosmickrisp/vulkan/kk_physical_device.c
 +++ b/src/kosmickrisp/vulkan/kk_physical_device.c
 @@ -175,6 +175,8 @@ kk_get_device_extensions(const struct kk_instance *instance,
@@ -1541,20 +1746,22 @@ index 477bc8d..a66090c 100644
        .maxMeshOutputComponents = 128,
        .maxMeshOutputVertices = 256,
        .maxMeshOutputPrimitives = 256,
-@@ -1173,6 +1188,13 @@ get_metal_limits(struct kk_physical_device *pdev)
-       mtl_device_supports_bc_texture_compression(pdev->mtl_dev_handle);
-    pdev->info.supports_32_bit_float_filtering =
+@@ -1175,6 +1190,15 @@ get_metal_limits(struct kk_physical_device *pdev)
        mtl_device_supports_32_bit_float_filtering(pdev->mtl_dev_handle);
-+   /* nps5: KK_RAYTRACING=0 hides ray tracing */
+    pdev->info.gpu_apple_family =
+       mtl_device_get_gpu_apple_family(pdev->mtl_dev_handle);
++   /* nps5: hardware ray tracing only (Apple GPU family 9, M3 and later): M1/M2 report
++    * supportsRaytracing but run it without the hardware. KK_RAYTRACING=0 hides it. */
 +   {
 +      const char *rt = getenv("KK_RAYTRACING");
 +      pdev->info.supports_raytracing =
++         pdev->info.gpu_apple_family >= 9 &&
 +         mtl_device_supports_raytracing(pdev->mtl_dev_handle) &&
 +         !(rt && rt[0] == '0');
 +   }
-    pdev->info.gpu_apple_family =
-       mtl_device_get_gpu_apple_family(pdev->mtl_dev_handle);
  
+    /* Determine the supported MSL version based on the OS. The version used to
+     * compile determines what features are available. */
 diff --git a/src/kosmickrisp/vulkan/kk_physical_device.h b/src/kosmickrisp/vulkan/kk_physical_device.h
 index d0f6605..7b11db0 100644
 --- a/src/kosmickrisp/vulkan/kk_physical_device.h
@@ -1569,17 +1776,18 @@ index d0f6605..7b11db0 100644
  
  #define KK_CANON_GPU_FAMILY 9u
 diff --git a/src/kosmickrisp/vulkan/meson.build b/src/kosmickrisp/vulkan/meson.build
-index 317d415..40b8480 100644
+index 0b9edd3..6ad7229 100644
 --- a/src/kosmickrisp/vulkan/meson.build
 +++ b/src/kosmickrisp/vulkan/meson.build
-@@ -55,6 +55,7 @@ kk_files = files(
-   'kk_buffer_view.h',
-   'kk_buffer_view.c',
-   'kk_buffer.h',
+@@ -50,6 +50,8 @@ idep_kk_device_dispatch_table = declare_dependency(
+ )
+ 
+ kk_files = files(
++  'kk_accel.h',
 +  'kk_accel.c',
-   'kk_buffer.c',
-   'kk_cmd_buffer.h',
-   'kk_cmd_buffer.c',
+   'kk_bo.h',
+   'kk_bo.c',
+   'kk_buffer_view.h',
 -- 
 2.56.1
 

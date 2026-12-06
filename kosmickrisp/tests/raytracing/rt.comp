@@ -1,28 +1,48 @@
 #version 460
 #extension GL_EXT_ray_query : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+// One ray per invocation. Variants: NOOPAQUE (every triangle a candidate, confirmed in the loop), ADDR (the TLAS
+// from a device address in a push constant, OpConvertUToAccelerationStructureKHR, as Kyty reaches it).
 layout(local_size_x = 1) in;
+#ifdef ADDR
+layout(push_constant) uniform P { uint64_t tlas_addr; } pc;
+#else
 layout(set = 0, binding = 0) uniform accelerationStructureEXT tlas;
-layout(set = 0, binding = 1) buffer Out { uvec4 r[]; } o; // type, t(float bits), instance id | custom index << 16, primitive | geometry << 16
-layout(set = 0, binding = 2) readonly buffer Rays { vec4 ray[]; } rays; // origin.xyz, dir.z (always +1, dir.xy = 0)
+#endif
+// Two uvec4 per ray: (type, t bits, instance id | custom index << 16, primitive | geometry << 16),
+// (front face, ray flags read back, object-space origin x bits, y bits).
+layout(set = 0, binding = 1) buffer Out { uvec4 r[]; } o;
+struct Ray { vec4 origin; vec4 dir; uvec4 p; }; // p.x ray flags, p.y cull mask
+layout(set = 0, binding = 2) readonly buffer Rays { Ray ray[]; } rays;
 void main() {
     uint i = gl_GlobalInvocationID.x;
-    vec3 origin = rays.ray[i].xyz;
-    rayQueryEXT rq;
+    Ray R = rays.ray[i];
 #ifdef NOOPAQUE
-    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsNoOpaqueEXT, 0xff, origin, 0.0, vec3(0, 0, 1), 100.0);
+    uint flags = R.p.x | gl_RayFlagsNoOpaqueEXT;
+#else
+    uint flags = R.p.x | gl_RayFlagsOpaqueEXT;
+#endif
+    rayQueryEXT rq;
+#ifdef ADDR
+    rayQueryInitializeEXT(rq, accelerationStructureEXT(pc.tlas_addr), flags, R.p.y, R.origin.xyz, 0.0, R.dir.xyz, 100.0);
+#else
+    rayQueryInitializeEXT(rq, tlas, flags, R.p.y, R.origin.xyz, 0.0, R.dir.xyz, 100.0);
+#endif
     while (rayQueryProceedEXT(rq)) {
+#ifdef NOOPAQUE
         if (rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionTriangleEXT)
             rayQueryConfirmIntersectionEXT(rq);
-    }
-#else
-    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT, 0xff, origin, 0.0, vec3(0, 0, 1), 100.0);
-    while (rayQueryProceedEXT(rq)) {}
 #endif
+    }
     uint type = rayQueryGetIntersectionTypeEXT(rq, true);
-    float t = type != gl_RayQueryCommittedIntersectionNoneEXT ? rayQueryGetIntersectionTEXT(rq, true) : -1.0;
-    uint inst = type != 0 ? uint(rayQueryGetIntersectionInstanceIdEXT(rq, true)) : 0;
-    uint cust = type != 0 ? uint(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true)) : 0;
-    uint prim = type != 0 ? uint(rayQueryGetIntersectionPrimitiveIndexEXT(rq, true)) : 0;
-    uint geom = type != 0 ? uint(rayQueryGetIntersectionGeometryIndexEXT(rq, true)) : 0;
-    o.r[i] = uvec4(type, floatBitsToUint(t), inst | (cust << 16), prim | (geom << 16));
+    bool hit = type != gl_RayQueryCommittedIntersectionNoneEXT;
+    float t = hit ? rayQueryGetIntersectionTEXT(rq, true) : -1.0;
+    uint inst = hit ? uint(rayQueryGetIntersectionInstanceIdEXT(rq, true)) : 0;
+    uint cust = hit ? uint(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true)) : 0;
+    uint prim = hit ? uint(rayQueryGetIntersectionPrimitiveIndexEXT(rq, true)) : 0;
+    uint geom = hit ? uint(rayQueryGetIntersectionGeometryIndexEXT(rq, true)) : 0;
+    uint front = hit ? uint(rayQueryGetIntersectionFrontFaceEXT(rq, true)) : 0;
+    vec3 obj = hit ? rayQueryGetIntersectionObjectRayOriginEXT(rq, true) : vec3(0);
+    o.r[i * 2] = uvec4(type, floatBitsToUint(t), inst | (cust << 16), prim | (geom << 16));
+    o.r[i * 2 + 1] = uvec4(front, rayQueryGetRayFlagsEXT(rq), floatBitsToUint(obj.x), floatBitsToUint(obj.y));
 }
