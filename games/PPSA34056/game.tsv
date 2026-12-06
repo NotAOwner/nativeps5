@@ -30,6 +30,7 @@ env	NPS5_WINDOW_TITLE_NAME=Rayman	-	window title label
 env	NPS5_UNRESOLVED_RET0=1	-	bring-up: an import nobody implements returns 0 (and is reported) instead of aborting
 env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
 env	NPS5_KYTY_OPTIN_ROUTES=1	gpu=kyty	bring-up: the 4 opt-in Kyty routes (GetPacketSize, JumpPatchSetTarget_0300, UpdatePrimState, VideoOutLatencyControlWaitBeforeInput); AnyPS5's LatencyControl starts its own present device (SIGBUS in ProbeImportWriteProtection, ry_b2)
+env	NPS5_HLE2612=1	-	bring-up: the 12-26 HLE ports (4 AJM batch builders, sceAcm_Panner, one NpCppWebApi NID) answer as ported instead of the unbound 0 that NPS5_UNRESOLVED_RET0 titles keep
 env	NPS5_AJM5_STRICT=1	-	bring-up: sceAjmBatchJobDecode writes the full 24-byte PS5 sideband and decodes every ATRAC9 frame (opt-in, recomp hle 631706a)
 env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the newest GPU family (as every Kyty title)
 env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up (default; never raised to make a scene pass); smaller Macs keep their own lower limit
