@@ -50,8 +50,36 @@ env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the 
 env	NPS5_SELF_MEM_LIMIT_MB=18432	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up, raised by the owner from 17408 (the 4K reference run without -1080p, ry_rrd2, stopped at 17412 MiB at 120 s; the title screen has a large light show to inspect); smaller Macs keep their own lower limit
 env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of the preset's counter-heap timestamps (refused by the env_forbidden row below)
 env	NPS5_RY_VP9_HOST=vt	-	the movies (VP9) decode in the VideoToolbox hardware decoder through the recomp VP9 host shims instead of the guest libvpx (needs the -mwaitx-pause translation, recomp c49bc19, = 2062c17 here: the guest barrier waits with MONITORX/MWAITX); ry_vp9a/b/c clean 180 s, probe + re-create per clip, the logo movie advances (ry_vp9c dumps)
-env	KYTY_KILL_EXITS_SHADERS=227b56e1c9a0820d,a3042e120ea44953,4ee1e02eeae2da32	gpu=kyty	the health-warning text pixel shader: its shared discard exits (kill inside a nested loop) left the structurizer to the CFG dispatcher (661 function variables, 274-591 ms per UI commit, a GPU hog over the whole warning); the switch gives every kill its own exit so the shader structures (needs Kyty nps5-one-kyty-rayman-cfg 3675868f20 or later, lib rayman-cfg / rayman5): UI commit 7.4-7.9 ms (ry_ktx2, ry_boot1), text identical (ry_boot1 vs ry_vp9c warning frames: same glyphs and layout, text masks differ only at faded edges); 2026-12-06 ryintro: the other two dispatcher pixel shaders of the 1080p UI pass added (ry_ic_b_1206-203130 vs ry_p8b/ry_ic_c: logo wall 35 vs 45-55 ms/flip, cinematic 50 vs 61-66 ms/flip, warning/Snowdrop/Ubisoft frames identical)
+env	KYTY_KILL_EXITS_SHADERS=227b56e1c9a0820d,a3042e120ea44953,4ee1e02eeae2da32,913d7528eac3fcff,a07580534a1d0f73,e27b123ae9fba18a	gpu=kyty	2026-12-08 rysplit: + the three in-game lighting programs of rylight3-9 (arm_best6 row light); before: the health-warning text pixel shader: its shared discard exits (kill inside a nested loop) left the structurizer to the CFG dispatcher (661 function variables, 274-591 ms per UI commit, a GPU hog over the whole warning); the switch gives every kill its own exit so the shader structures (needs Kyty nps5-one-kyty-rayman-cfg 3675868f20 or later, lib rayman-cfg / rayman5): UI commit 7.4-7.9 ms (ry_ktx2, ry_boot1), text identical (ry_boot1 vs ry_vp9c warning frames: same glyphs and layout, text masks differ only at faded edges); 2026-12-06 ryintro: the other two dispatcher pixel shaders of the 1080p UI pass added (ry_ic_b_1206-203130 vs ry_p8b/ry_ic_c: logo wall 35 vs 45-55 ms/flip, cinematic 50 vs 61-66 ms/flip, warning/Snowdrop/Ubisoft frames identical)
 env	KYTY_UNMAP_DRAIN_SKIP=1	gpu=kyty	unmap events no longer drain the GPU (the intro's per-frame texture unmaps were 31-38 ms/frame of wait): logo/intro flips +25-30 %, cinematic 60-66 ms/flip vs 75-100; the cinematic video decodes more (1120 of 2226 shown vs 583 of 1800); warning, logos and title frames identical (ry_p8a vs ry_p8b), cinematic picture correct
+# ---- 2026-12-08 rysplit: the Rayman best-of rig (work-local arm_best6) as profile words. Kyty words need a lib with the shared-base
+# candidate nps5-one-kyty-next-2026-12-08 (or the Rayman best-of line); recomp words need the Rayman recomp line. Codegen words move the
+# title's fingerprint once (the player cache recompiles once). Guest addresses (NPS5_TICK_MAXDT, NPS5_GAMETIME_PROBE) are NOT here: they go
+# in the git-ignored titles env ENV. Diagnostics of the rig (KYTY_LIMITER, KYTY_UNMAP_STATS, frame dumps) stay out of the profile.
+env	KYTY_INDIRECT_GPU_ARGS=1	gpu=kyty	GPU-produced indirect dispatch counts stay on the GPU (rylight3-9, arm_best6 row light)
+env	KYTY_CS_INPUT_ZERO=e2e5d3d7510d7bc4:0	gpu=kyty	the tile classifier input is cleared before its dispatch (rylight3, row light)
+env	KYTY_CFG_CLONE_REGIONS=1	gpu=kyty	CFG clone regions (rylight, row light; codegen)
+env	KYTY_HTILE_SLICE_CLEAR=1	gpu=kyty	per-layer HTILE clears (rylight5, row light)
+env	KYTY_CS_PREFILL=e97f9da4006968c1:0:fffc000f,6a1a571ae1094552:0:ffffffff:4000	gpu=kyty	CMASK gate prefill: no black rectangle / flicker block (rylight5/6, layerclr; row pref)
+env	KYTY_SAMPLER_PHI=1	gpu=kyty	the six sprite/VFX programs with Phi sampler dwords translate (samplerphi, ryint4; row phi; codegen)
+env	KYTY_PS_FIELD_BITS=1	gpu=kyty	field-alias export fix: foliage cards and castle/trunk hatching (rylight9, ryint4; row phi; codegen)
+env	KYTY_CMASK_FILL_CLEAR=1	gpu=kyty	CMASK fills clear aliased colour targets: no tile block (layerclr; row phi)
+env	KYTY_CS_INPUT_FILL=2e55ee1d616fab97:9:4a00:80000000,61a61b1015daf34b:13:4a00:80000000,a611ec53bad34a00:8:4a00:80000000,4360d3c46a990139:11:4a00:80000000,e2e5d3d7510d7bc4:0:390cedba:39fba882:39c44b1e:3cf5c28f/24	gpu=kyty	GI image fill under -noraytracing (rylight8 l8B) + fog volume slices 24.. cleared (ryfog3); rows gi + fog
+env	KYTY_UNMAP_SAFE_READS=1	gpu=kyty	no unreadable guest-view reads in UploadCopies (rylight5 stability; row stab)
+env	KYTY_IMAGE_UNMAPPED_ZERO=1	gpu=kyty	images over just-unmapped memory are zero-filled (rylight5 stability; row stab)
+env	KYTY_DCC_KNOWN_FILL_ALIASED=1	gpu=kyty	DCC known-fill aliasing (certab speed row; row dccalias)
+env	KYTY_CERT_SETTLE=2	gpu=kyty	certificate settle every flip (certfix, certab; row certsettle)
+env	KYTY_CERT_SETTLE_MS=10	gpu=kyty	settle period with the guard (ryvx vxH2: mushroom ABAB fixed; row certguard)
+env	KYTY_CERT_SETTLE_GUARD=1	gpu=kyty	publish only after a quiet streak (ryvx vxH2; row certguard)
+env	NPS5_KYTY_RANGES_FAST=1	-	binary-searched Kyty range table (ryfilm: film 244 -> 609 flips/10 s; row rangesfast; needs recomp 8c31bfc)
+env	KYTY_BDA_FENCE=1	gpu=kyty	lazy BDA write settle on a certified write fence (ryfence: in-game wall 35.0-35.7 -> 27.1-28.0 ms/f; row fence; codegen)
+env	KYTY_BDA_FENCE_FLIP=gate	gpu=kyty	flip gate: no wait at the flip (ryfence S2; row fence)
+env	KYTY_DMA_PREFAULT_EXTENT_KB=4096	gpu=kyty	first-touch prefault of DMA-read tables: the explosion fix (ryskin; row prefault)
+env	KYTY_PS_UINT32_TARGETS=1	gpu=kyty	uint4 velocity target: object velocity / TAA ghost fix (ryvel; row uint32tgt; moves PS static keys)
+env	KYTY_BDA_FENCE_EXACT=1	gpu=kyty	a certified fence settle owns only its fence bytes (ryrestart: -1.35/-1.92 ms/f, drains 2.84 -> 0.01 ms/f; row exact)
+env	KYTY_FAULT_HOST_READBACK=1	gpu=kyty	write-fault reads of completed writers from a host copy (rynext rnx1; row fhr)
+env	KYTY_STENCIL_RECORD_TO_TARGET=1	gpu=kyty	a colour target on a stencil record dissolves the association (row prof)
+env	NPS5_DMEM_FASTMAP=1	-	indexed guest VM / direct-mapping lists (row prof; needs recomp 0ca7fbd)
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac
 
 # ---- Facts ----
