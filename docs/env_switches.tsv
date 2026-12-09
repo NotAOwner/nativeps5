@@ -920,11 +920,14 @@ KYTY_AUDIO_TRACE	kyty		src/libs/audioDiag.h
 KYTY_BACKING_INPLACE	kyty		src/kernel/memory.cpp
 KYTY_BACKING_INPLACE_VERIFY	kyty		src/graphics/host_gpu/renderer/drawPrep/drawPrep.cpp
 KYTY_BACK_ADDRESS_BASES	kyty	1 = back flattened-SRT address bases with a buffer at their real address (default off; PPSA34056 profile)	src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_BACK_ADDRESS_BASES_GFX	kyty	diagnostic: the graphics-stage variant of the back-address census (default off)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_BARRIER_BATCH	kyty		src/graphics/host_gpu/renderer/context.cpp
 KYTY_BARRIER_SINK	kyty		src/graphics/host_gpu/renderer/context.cpp
 KYTY_BDA_DIRTY_LOG	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_DIRTY_LOG_VERIFY	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_DRAW_LOG	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_BDA_FAULT_NEIGHBOURS_KB	kyty	vertex-heap first touch: kilobytes around a faulting heap page that are backed together; default off (opt-in; v1.5.2)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_BDA_FAULT_WINDOW_SPANS	kyty	`1` registers fault windows as heap spans for the map queue (default off; opt-in)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_BDA_FENCE	kyty	1 = lazy BDA write settle on a certified write fence (codegen; default off; PPSA34056 profile)	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_FENCE_BOUNDED	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_FENCE_DIAG	kyty		src/graphics/shader/recompiler/CodegenFingerprint.cpp
@@ -1161,7 +1164,11 @@ KYTY_DIRTY_IMAGE_QUERY	nativeps5		titles/kyty-preset.env
 KYTY_DISPATCHER_CAP	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_DISPATCHER_TREE	kyty		src/graphics/shader/recompiler/CodegenFingerprint.cpp
 KYTY_DISPATCH_OVERLAP	kyty		src/graphics/host_gpu/renderer/context.cpp
+KYTY_DMA_PREFAULT_BASES_KB	kyty	vertex-heap first touch: backs the whole base of a walked heap up to this many kilobytes; default off (opt-in; v1.5.2)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_DMA_PREFAULT_EXTENT_KB	kyty	<KiB> first-touch prefault extent of DMA-read tables (default 0 = off)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_DMA_PREFAULT_LEAN	kyty	`1` = the cheap first-touch heap rule (compute stages only, each base walked once); needs KYTY_DMA_PREFAULT_BASES_KB; default off	src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_DMA_PREFAULT_RELEASE	kyty	a speculative page with guest write faults in n distinct frames loses its buffer (default off)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_DMA_PREFAULT_STATS	kyty	`1` prints a 10 s census of the first-touch heap rule (diagnostic)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_DPP_SKIP_INACTIVE	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_DRAW_BINDING_REPEAT_STATS	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_DRAW_BIND_LOG	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
@@ -1285,6 +1292,8 @@ KYTY_FAST_PKRTZ	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_FATAL_EXIT_PROCESS	kyty		src/common/assert.cpp
 KYTY_FAULT_AHEAD_ADAPT	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_FAULT_AHEAD_KB	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_FAULT_ATTRIB	kyty	diagnostic: attributes guest write faults to the reader that needed the page (default off)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_FAULT_ATTRIB_REACH_KB	kyty	diagnostic: reach in kilobytes of the fault attribution (default off)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_FAULT_CLASS	kyty	1: learned read class per guest page (late pages stay readable, store conflicts demote; v1.1.2 profile default on)	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_FAULT_CLASS_CONFLICTS	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_FAULT_CLASS_EXACT_FRAMES	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
@@ -1497,6 +1506,7 @@ KYTY_LANE_LOCAL_UNIFORM_LOADS	kyty		src/graphics/shader/recompiler/frontend/tran
 KYTY_LANE_REDUCTIONS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_LAT_TRACE	kyty		src/common/latTrace.h
 KYTY_LAYOUT_INTERN	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineLayoutCache.cpp
+KYTY_LAZY_FIND_BUFFER	kyty	diagnostic: lazy buffer lookup switch of the first-touch work (default off)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_LDS_DEVICE_BUFFER	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_LDS_DEVICE_BUFFER_MB	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_LDS_LIMIT_OVERRIDE	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
@@ -2025,6 +2035,7 @@ KYTY_STAGE_PREP_SPIN_US	kyty		src/graphics/host_gpu/renderer/pipeline/stagePrepW
 KYTY_STAGE_PREP_VERIFY	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_START_INSTANCE_SGPR	kyty		src/graphics/guest_gpu/command_processor/pm4Handlers.cpp
 KYTY_STENCIL_RECORD_TO_TARGET	kyty	1 = a colour target on a stencil association record dissolves the association (default off)	src/graphics/host_gpu/renderer/cache/stencilRecordTarget.h
+KYTY_STENCIL_SAME_PLANE	kyty	`1` = a plane's second stencil record follows its holder instead of keeping its own copy (default off; fixes a flickering stencil-masked image)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_STENCIL_TARGETS_APART	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_STENCIL_TARGETS_APART	nativeps5		titles/kyty-preset.env
 KYTY_STENCIL_WRITE_PARTIAL	kyty	1 = partial GPU writes into a D32S8 stencil plane re-upload only the written rows (default off)	src/graphics/host_gpu/renderer/cache/stencilWritePartial.h

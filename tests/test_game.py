@@ -572,9 +572,13 @@ class Ppsa34056ProfileTests(unittest.TestCase):
         self.assertEqual(e.get("KYTY_METALFX_MV_SIGN"), "-1")
         self.assertEqual(e.get("KYTY_METALFX_JITTER_SIGN"), "1")
         self.assertEqual(e.get("KYTY_SHARPEN"), "cas:0.4")
+        self.assertEqual(e.get("KYTY_STENCIL_SAME_PLANE"), "1")
+        for w in ("KYTY_DMA_PREFAULT_BASES_KB", "KYTY_BDA_FAULT_NEIGHBOURS_KB", "KYTY_DMA_PREFAULT_LEAN"):
+            self.assertNotIn(w, e)   # vertex-heap first touch stays off in v1.5.1 (SIGBUS in a playtest; v1.5.2)
         for tid in ("PPSA21567", "PPSA21564", "PPSA01325"):
             self.assertNotIn("KYTY_TEXCACHE_FORMAT_SEPARATE", self.env(tid))
             self.assertNotIn("KYTY_METALFX_UE_ROLES", self.env(tid))
+            self.assertNotIn("KYTY_STENCIL_SAME_PLANE", self.env(tid))
         self.assertNotEqual(self.env("PPSA07631").get("KYTY_METALFX_UE"), "fsr30")   # the other MetalFX title keeps its own adapter
 
     def test_compile_stats_line_for_the_shader_gate(self):

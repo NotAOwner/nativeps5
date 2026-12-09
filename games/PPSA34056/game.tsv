@@ -94,6 +94,7 @@ env	KYTY_STENCIL_WRITE_PARTIAL=1	gpu=kyty	partial GPU writes into a D32S8 stenci
 env	KYTY_COPY_SLICES=1	gpu=kyty	multi-slice 3D image copies are split into the one-slice copies KosmicKrisp stages (ryrtfault3 12-09; row slices, best9)
 env	KYTY_TEXCACHE_OVERLAP_RESOLVE=1	gpu=kyty	equal-address overlap of two declared mip counts = separate layouts (was a fatal texture-cache abort in 3 of 192 runs; rytexov 12-09; best10)
 env	KYTY_BACK_ADDRESS_BASES=1	gpu=kyty	back flattened-SRT address bases: the colour-grading table is read from its real address (grey wash and black blotches fixed; rynan 12-09; best11)
+env	KYTY_STENCIL_SAME_PLANE=1	gpu=kyty	a plane's second stencil record follows its holder (the level-1 mushrooms and a character no longer flicker; USER 12-09 "mushrooms look fixed"; ryflick4 sameplane)
 env	KYTY_TEXCACHE_FORMAT_SEPARATE=1	gpu=kyty	a writing binding of another numeric group (float against uint) gets its own image instead of a view of the cached one; block-compressed images are never separated (the LVD3 strobe: every frame of one of the two per-frame colour sets black; rystrobe 12-09)
 env	KYTY_METALFX=temporal	gpu=kyty	MetalFX temporal scaler in place of the game's FSR 3.0 pass (USER 12-09: "this metalfx looks good"; rymfxcas ry_mcV1_1209-222152; about -2.8 ms GPU per frame against FSR 3.0 at the same picture)
 env	KYTY_METALFX_UE=fsr30	gpu=kyty	the MetalFX adapter takes the game's FSR 3.0 block (found in the resource table, dynamic resolution) as its input
