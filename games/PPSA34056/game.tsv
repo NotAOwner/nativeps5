@@ -32,6 +32,7 @@ cache	kind=kyplst	dir=player	app_ver=01.000.000	cap_mb=3072	limit_mb=2688
 # 18944); it is never raised further and never to make a scene pass.
 env	NPS5_GPU=kyty	gpu=kyty	back end selector word
 env	ASTROHYBRID_CACHE_TITLE_ID=PPSA34056	gpu=kyty	cache id: without it Kyty ignores the pipeline list ("no title id"), so the kyplst row replayed nothing
+env	KK_COMPILE_STATS=10	gpu=kyty	diagnostics: a "[kk-archive] stats" line every 10 s while the driver counters change (the shader gate reads it; as the other titles)
 env	NPS5_WINDOW_TITLE_NAME=Rayman	-	window title label
 env	NPS5_UNRESOLVED_RET0=1	-	bring-up: an import nobody implements returns 0 (and is reported) instead of aborting
 env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash

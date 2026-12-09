@@ -559,6 +559,11 @@ class Ppsa34056ProfileTests(unittest.TestCase):
         p = game.Profile(os.path.join(game.REPO, "games", tid or self.TID))
         return {k: v for k, v, _ in game.compose_env(p, gpu)}
 
+    def test_compile_stats_line_for_the_shader_gate(self):
+        # shadergate proves 0 live compiles from the "[kk-archive] stats" line, which KosmicKrisp prints only with KK_COMPILE_STATS
+        # (every other shipped title names it; the v1.5.1 player-path prepare gate failed without it)
+        self.assertEqual(self.env().get("KK_COMPILE_STATS"), "10")
+
     def test_every_rig_row_is_in_the_profile(self):
         e = self.env()
         for k, v in self.RIG.items():
