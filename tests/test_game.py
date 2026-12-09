@@ -526,6 +526,90 @@ class PlayroomRayTracingTests(unittest.TestCase):
         self.assertIn(("KYTY_RT_HW=1", "KEEP"), [(r[1], r[2]) for r in rows])
 
 
+class Ppsa34056ProfileTests(unittest.TestCase):
+    """v1.5.1 (rel151, 2026-12-09): the PPSA34056 profile IS the best-of test rig (arm_best6 best12p rows + the replay hand-over),
+    so a merge or a later edit that drops or changes one of them fails here (carry-over proof, USER 12-09). Rig diagnostics and run
+    rules never reach the player path, every word is documented in docs/env_switches.tsv, and no other title names the bring-up words."""
+    TID = "PPSA34056"
+    RIG = {
+        "KYTY_INDIRECT_GPU_ARGS": "1", "KYTY_CS_INPUT_ZERO": "e2e5d3d7510d7bc4:0", "KYTY_CFG_CLONE_REGIONS": "1",
+        "KYTY_HTILE_SLICE_CLEAR": "1", "KYTY_KILL_EXITS_SHADERS": "auto",
+        "KYTY_CS_PREFILL": "e97f9da4006968c1:0:fffc000f,6a1a571ae1094552:0:ffffffff:4000",
+        "KYTY_SAMPLER_PHI": "1", "KYTY_PS_FIELD_BITS": "1", "KYTY_CMASK_FILL_CLEAR": "1",
+        "KYTY_UNMAP_SAFE_READS": "1", "KYTY_IMAGE_UNMAPPED_ZERO": "1", "KYTY_DCC_KNOWN_FILL_ALIASED": "1",
+        "KYTY_CERT_SETTLE": "2", "KYTY_CERT_SETTLE_MS": "10", "KYTY_CERT_SETTLE_GUARD": "1",
+        "NPS5_TICK_MAXDT": "0x81c7928,0x743a760,0xa4,4,0xa0:2", "NPS5_KYTY_RANGES_FAST": "1",
+        "KYTY_BDA_FENCE": "1", "KYTY_BDA_FENCE_FLIP": "gate", "KYTY_DMA_PREFAULT_EXTENT_KB": "4096", "KYTY_PS_UINT32_TARGETS": "1",
+        "KYTY_BDA_FENCE_EXACT": "1", "KYTY_FAULT_HOST_READBACK": "1", "KYTY_BDA_FENCE_HISTORY": "8", "KYTY_UNMAP_HOST_READBACK": "3",
+        "KYTY_WRITE_RANGE_GATHER": "1", "KYTY_WRITE_RANGE_GATHER_EXACT_TAIL": "1", "KYTY_WRITE_RANGE_GATHER_SHADERS": "767501249fd1c77a",
+        "NPS5_KK_RESIDENCY_LOCK": "1", "KYTY_STENCIL_WRITE_PARTIAL": "1", "KYTY_COPY_SLICES": "1",
+        "KYTY_TEXCACHE_OVERLAP_RESOLVE": "1", "KYTY_BACK_ADDRESS_BASES": "1", "KYTY_PACER": "30",
+        "KYTY_STENCIL_RECORD_TO_TARGET": "1", "NPS5_DMEM_FASTMAP": "1", "KYTY_UNMAP_DRAIN_SKIP": "1", "NPS5_RY_VP9_HOST": "vt",
+        "KYTY_PIPELINE_ADOPT": "1", "KYTY_PIPELINE_SKIP_PROBE": "1", "KYTY_PIPELINE_PREFETCH": "0",
+    }
+    FILL = ["2e55ee1d616fab97:9:4a00:80000000", "61a61b1015daf34b:13:4a00:80000000", "a611ec53bad34a00:8:4a00:80000000",
+            "4360d3c46a990139:11:4a00:80000000", "e2e5d3d7510d7bc4:0:390cedba:39fba882:39c44b1e:3cf5c28f/24",
+            "b48ff38a1ed5b1c3:0:0:0:0:0", "b48ff38a1ed5b1c3:0:390cedba:39fba882:39c44b1e:3cf5c28f/24"]
+    NEVER = ("KYTY_LIMITER", "KYTY_UNMAP_STATS", "NPS5_GAMETIME_PROBE", "NPS5_AUDIO_NULL", "KYTY_DUMP_FRAMES", "KYTY_KO_CTL",
+             "KYTY_LOG_CONSOLE", "KYTY_CP_GAP_STATS", "KYTY_PIPELINE_CACHE_SAVE", "KYTY_PIPELINE_JOURNAL_PATH")
+
+    def env(self, tid=None, gpu="kyty"):
+        p = game.Profile(os.path.join(game.REPO, "games", tid or self.TID))
+        return {k: v for k, v, _ in game.compose_env(p, gpu)}
+
+    def test_every_rig_row_is_in_the_profile(self):
+        e = self.env()
+        for k, v in self.RIG.items():
+            self.assertEqual(e.get(k), v, k)
+
+    def test_fill_list_is_the_seven_rig_items(self):
+        self.assertEqual(self.env()["KYTY_CS_INPUT_FILL"].split(","), self.FILL)   # Kyty caps the list at 16 items
+
+    def test_guest_args_and_guard(self):
+        e = self.env()
+        self.assertEqual(e["NPS5_GUEST_ARGS"].split(), ["-noraytracing", "-1080p"])
+        guard = [l.split("\t") for l in open(os.path.join(game.REPO, "games", self.TID, "game.tsv")).read().splitlines()
+                 if l.startswith("env\tNPS5_SELF_MEM_LIMIT_MB=")]
+        self.assertEqual([(g[1], g[2]) for g in guard], [("NPS5_SELF_MEM_LIMIT_MB=18432", "gpu=kyty,ram>=24")])   # owner-raised, never higher
+
+    def test_cache_row_cap_and_limit(self):
+        p = game.Profile(os.path.join(game.REPO, "games", self.TID))
+        words = p.one("cache", "").split("\t")
+        self.assertEqual(words[0], "kind=kyplst")
+        self.assertIn("cap_mb=2048", words)
+        self.assertIn("limit_mb=1792", words)            # <= 7/8 of the cap (scripts/nps5lib/cache.py)
+        self.assertIn("app_ver=01.000.000", words)
+
+    def test_no_diagnostic_or_run_rule_word(self):
+        e = self.env()
+        for k in self.NEVER:
+            self.assertNotIn(k, e, k)
+        self.assertNotEqual(e.get("KYTY_FLIGHTREC"), "1")   # release default off for players
+
+    def test_kyty_words_only_on_kyty(self):
+        a = self.env(gpu="anyps5")
+        for k in self.RIG:
+            if k.startswith("KYTY_"):
+                self.assertNotIn(k, a, k)
+
+    def test_other_titles_do_not_name_the_bring_up_words(self):
+        # words that existed before the bring-up and that other titles set with their own evidence
+        shared = {"NPS5_KK_RESIDENCY_LOCK", "KYTY_PIPELINE_PREFETCH", "KYTY_UNMAP_DRAIN_SKIP", "KYTY_FAULT_HOST_READBACK",
+                  "KYTY_DCC_KNOWN_FILL_ALIASED", "KYTY_PS_UINT32_TARGETS"}
+        for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
+            if tid == self.TID or not os.path.isfile(os.path.join(game.REPO, "games", tid, "game.tsv")):
+                continue
+            text = open(os.path.join(game.REPO, "games", tid, "game.tsv")).read()
+            for k in self.RIG:
+                if k not in shared:
+                    self.assertNotIn("\tenv\t" + k + "=", "\t" + text.replace("\n", "\t"), "%s names %s" % (tid, k))
+
+    def test_words_registered(self):
+        reg = {l.split("\t")[0] for l in open(os.path.join(game.REPO, "docs", "env_switches.tsv")).read().splitlines()}
+        for k in list(self.RIG) + ["KYTY_CS_INPUT_FILL", "NPS5_GUEST_ARGS", "NPS5_SELF_MEM_LIMIT_MB"]:
+            self.assertIn(k, reg, k)
+
+
 class EnvSwitchTableTests(unittest.TestCase):
     """rtreview (2026-12-09): docs/env_switches.tsv has four columns on every row: name, component, meaning, source. A row with
     a missing tab (KYTY_RT_HW_VERIFY read `kytywith KYTY_RT_HW: ...`) is skipped by scripts/gen_env_switches.py (it keeps rows

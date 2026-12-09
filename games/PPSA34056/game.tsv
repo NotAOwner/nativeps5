@@ -50,12 +50,12 @@ env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the 
 env	NPS5_SELF_MEM_LIMIT_MB=18432	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up, raised by the owner from 17408 (the 4K reference run without -1080p, ry_rrd2, stopped at 17412 MiB at 120 s; the title screen has a large light show to inspect); smaller Macs keep their own lower limit
 env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of the preset's counter-heap timestamps (refused by the env_forbidden row below)
 env	NPS5_RY_VP9_HOST=vt	-	the movies (VP9) decode in the VideoToolbox hardware decoder through the recomp VP9 host shims instead of the guest libvpx (needs the -mwaitx-pause translation, recomp c49bc19, = 2062c17 here: the guest barrier waits with MONITORX/MWAITX); ry_vp9a/b/c clean 180 s, probe + re-create per clip, the logo movie advances (ry_vp9c dumps)
-env	KYTY_KILL_EXITS_SHADERS=227b56e1c9a0820d,a3042e120ea44953,4ee1e02eeae2da32,913d7528eac3fcff,a07580534a1d0f73,e27b123ae9fba18a	gpu=kyty	2026-12-08 rysplit: + the three in-game lighting programs of rylight3-9 (arm_best6 row light); before: the health-warning text pixel shader: its shared discard exits (kill inside a nested loop) left the structurizer to the CFG dispatcher (661 function variables, 274-591 ms per UI commit, a GPU hog over the whole warning); the switch gives every kill its own exit so the shader structures (needs Kyty nps5-one-kyty-rayman-cfg 3675868f20 or later, lib rayman-cfg / rayman5): UI commit 7.4-7.9 ms (ry_ktx2, ry_boot1), text identical (ry_boot1 vs ry_vp9c warning frames: same glyphs and layout, text masks differ only at faded edges); 2026-12-06 ryintro: the other two dispatcher pixel shaders of the 1080p UI pass added (ry_ic_b_1206-203130 vs ry_p8b/ry_ic_c: logo wall 35 vs 45-55 ms/flip, cinematic 50 vs 61-66 ms/flip, warning/Snowdrop/Ubisoft frames identical)
+env	KYTY_KILL_EXITS_SHADERS=auto	gpu=kyty	every pixel program whose discard exits sit inside a loop gets its own exit per kill, so the structurizer never falls back to the CFG dispatcher (2026-12-08 rylevels: replaces the 6-hash list of rysplit/ryintro: the health-warning text shader and the 1080p UI pass dispatcher shaders (UI commit 274-591 -> 7.4-7.9 ms) plus the in-game lighting programs; dual-render verifier 0 FAIL of 560 pipelines; rh01 52 -> 34 ms/f); arm_best6 row light (best7)
 env	KYTY_UNMAP_DRAIN_SKIP=1	gpu=kyty	unmap events no longer drain the GPU (the intro's per-frame texture unmaps were 31-38 ms/frame of wait): logo/intro flips +25-30 %, cinematic 60-66 ms/flip vs 75-100; the cinematic video decodes more (1120 of 2226 shown vs 583 of 1800); warning, logos and title frames identical (ry_p8a vs ry_p8b), cinematic picture correct
-# ---- 2026-12-08 rysplit: the Rayman best-of rig (work-local arm_best6) as profile words. Kyty words need a lib with the shared-base
-# candidate nps5-one-kyty-next-2026-12-08 (or the Rayman best-of line); recomp words need the Rayman recomp line. Codegen words move the
-# title's fingerprint once (the player cache recompiles once). Guest addresses (NPS5_TICK_MAXDT, NPS5_GAMETIME_PROBE) are NOT here: they go
-# in the git-ignored titles env ENV. Diagnostics of the rig (KYTY_LIMITER, KYTY_UNMAP_STATS, frame dumps) stay out of the profile.
+# ---- 2026-12-08 rysplit + 2026-12-09 v1.5.1: the best-of rig (arm_best6 best12p) as profile words (profile-is-test-rig; register:
+# games/PPSA34056/promotions.tsv). Kyty words need the v1.5.1 Kyty line; recomp words the v1.5.1 recomp line. Codegen words move the
+# title's fingerprint once (the player cache recompiles once). The tick clamp names guest addresses of this build (verified by the
+# object's vtable before any write, as the PPSA21567 dt clamp words). Rig diagnostics (KYTY_LIMITER, KYTY_UNMAP_STATS, NPS5_GAMETIME_PROBE, frame dumps) stay out.
 env	KYTY_INDIRECT_GPU_ARGS=1	gpu=kyty	GPU-produced indirect dispatch counts stay on the GPU (rylight3-9, arm_best6 row light)
 env	KYTY_CS_INPUT_ZERO=e2e5d3d7510d7bc4:0	gpu=kyty	the tile classifier input is cleared before its dispatch (rylight3, row light)
 env	KYTY_CFG_CLONE_REGIONS=1	gpu=kyty	CFG clone regions (rylight, row light; codegen)
@@ -64,7 +64,7 @@ env	KYTY_CS_PREFILL=e97f9da4006968c1:0:fffc000f,6a1a571ae1094552:0:ffffffff:4000
 env	KYTY_SAMPLER_PHI=1	gpu=kyty	the six sprite/VFX programs with Phi sampler dwords translate (samplerphi, ryint4; row phi; codegen)
 env	KYTY_PS_FIELD_BITS=1	gpu=kyty	field-alias export fix: foliage cards and castle/trunk hatching (rylight9, ryint4; row phi; codegen)
 env	KYTY_CMASK_FILL_CLEAR=1	gpu=kyty	CMASK fills clear aliased colour targets: no tile block (layerclr; row phi)
-env	KYTY_CS_INPUT_FILL=2e55ee1d616fab97:9:4a00:80000000,61a61b1015daf34b:13:4a00:80000000,a611ec53bad34a00:8:4a00:80000000,4360d3c46a990139:11:4a00:80000000,e2e5d3d7510d7bc4:0:390cedba:39fba882:39c44b1e:3cf5c28f/24	gpu=kyty	GI image fill under -noraytracing (rylight8 l8B) + fog volume slices 24.. cleared (ryfog3); rows gi + fog
+env	KYTY_CS_INPUT_FILL=2e55ee1d616fab97:9:4a00:80000000,61a61b1015daf34b:13:4a00:80000000,a611ec53bad34a00:8:4a00:80000000,4360d3c46a990139:11:4a00:80000000,e2e5d3d7510d7bc4:0:390cedba:39fba882:39c44b1e:3cf5c28f/24,b48ff38a1ed5b1c3:0:0:0:0:0,b48ff38a1ed5b1c3:0:390cedba:39fba882:39c44b1e:3cf5c28f/24	gpu=kyty	GI image fill under -noraytracing (rylight8 l8B, 4 items) + fog volume slices 24.. of both fog inputs (ryfog3 e2e5, best12 fogint b48f zero + fill); 7 items, Kyty prints "KYTY_CS_INPUT_FILL: 7 entries kept of 7 items" at start-up; rows gi + fog + fogint
 env	KYTY_UNMAP_SAFE_READS=1	gpu=kyty	no unreadable guest-view reads in UploadCopies (rylight5 stability; row stab)
 env	KYTY_IMAGE_UNMAPPED_ZERO=1	gpu=kyty	images over just-unmapped memory are zero-filled (rylight5 stability; row stab)
 env	KYTY_DCC_KNOWN_FILL_ALIASED=1	gpu=kyty	DCC known-fill aliasing (certab speed row; row dccalias)
@@ -80,6 +80,22 @@ env	KYTY_BDA_FENCE_EXACT=1	gpu=kyty	a certified fence settle owns only its fence
 env	KYTY_FAULT_HOST_READBACK=1	gpu=kyty	write-fault reads of completed writers from a host copy (rynext rnx1; row fhr)
 env	KYTY_STENCIL_RECORD_TO_TARGET=1	gpu=kyty	a colour target on a stencil record dissolves the association (row prof)
 env	NPS5_DMEM_FASTMAP=1	-	indexed guest VM / direct-mapping lists (row prof; needs recomp 0ca7fbd)
+# ---- 2026-12-09 v1.5.1: best6..best12p rows of the rig (arm_best6) not in the 12-08 set, and the replay hand-over (ryjournal)
+env	KYTY_BDA_FENCE_HISTORY=8	gpu=kyty	synchronous job-program settles certified from fence-witness history: walking frames > 50 ms 29.0 -> 5.3 per min, p99 52.0 -> 45.8 ms, verify 0 byte diffs over 263 settles (ryhitch 12-08; row history)
+env	KYTY_UNMAP_HOST_READBACK=3	gpu=kyty	unmap of GPU-dirty ranges already out of the hosted registry without a drain: walking > 50 ms 26.1 -> 11.3 per min, p99 51.2 -> 44.0 ms, verify 0 cases (ryhitch2 12-08; row unmaphr)
+env	KYTY_WRITE_RANGE_GATHER=1	gpu=kyty	write-range gather for the listed scatter compute program (ryhitch2 12-08; row wrgather)
+env	KYTY_WRITE_RANGE_GATHER_EXACT_TAIL=1	gpu=kyty	the gather knows a binding's last whole dword (ryhitch2; row wrgather)
+env	KYTY_WRITE_RANGE_GATHER_SHADERS=767501249fd1c77a	gpu=kyty	the one scatter compute program the gather applies to: unclean serial draws 5.7k-26k -> 63-114 per 10 s (ryhitch2; row wrgather)
+env	NPS5_KK_RESIDENCY_LOCK=1	gpu=kyty	KosmicKrisp residency-set lock (patch 0039, as PPSA07631): Metal validation 308 -> 0 concurrent-write reports, no page fault in any lock run, frame time unchanged (ryrtfault2 12-08; row reslock)
+env	KYTY_STENCIL_WRITE_PARTIAL=1	gpu=kyty	partial GPU writes into a D32S8 stencil plane re-upload only the written rows (ryflick3 12-08; row stencilkeep); a partial fix of the level-1 mushroom flicker (known issue)
+env	KYTY_COPY_SLICES=1	gpu=kyty	multi-slice 3D image copies are split into the one-slice copies KosmicKrisp stages (ryrtfault3 12-09; row slices, best9)
+env	KYTY_TEXCACHE_OVERLAP_RESOLVE=1	gpu=kyty	equal-address overlap of two declared mip counts = separate layouts (was a fatal texture-cache abort in 3 of 192 runs; rytexov 12-09; best10)
+env	KYTY_BACK_ADDRESS_BASES=1	gpu=kyty	back flattened-SRT address bases: the colour-grading table is read from its real address (grey wash and black blotches fixed; rynan 12-09; best11)
+env	KYTY_PACER=30	gpu=kyty	frame pacer at 30 fps (USER 12-09: on by default for this title): 96-98 % of frames on 33.3 +-2 ms, judder RMS 11 / 7.8 -> 2.5 / 1.2 ms, game speed 1.000 (ryopt2 12-09; best12p row pacer). Off: --env KYTY_PACER=0
+env	NPS5_TICK_MAXDT=0x81c7928,0x743a760,0xa4,4,0xa0:2	-	the gameplay tick scheduler's frame clamp 2/60 -> 4/60 s (only after its vtable and accumulator mode match; the tick stays 1/60 s): game speed in gameplay 0.95-0.98 -> 1.00, walking 0.89 -> 0.98, frame rate unchanged (rypace 12-07; row tickclamp)
+env	KYTY_PIPELINE_ADOPT=1	gpu=kyty	the start replay hands its pipelines over instead of destroying them (as PPSA38500): with SKIP_PROBE + PREFETCH=0 0 skipped draws on three levels (was 10-153) and 0 compile hitches (ryjournal 12-09 rj3-rj5)
+env	KYTY_PIPELINE_SKIP_PROBE=1	gpu=kyty	a skipped draw probes the replay's pipelines first (ryjournal 12-09, with KYTY_PIPELINE_ADOPT)
+env	KYTY_PIPELINE_PREFETCH=0	gpu=kyty	no draw-ahead pipeline prefetch: the prefetch pool held keys the probe then skipped (rj2: 32 skipped draws with ADOPT + SKIP_PROBE, rj3: 0); frame cost: T4 A-B-A (v1.5.1 gate)
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac
 
 # ---- Facts ----
