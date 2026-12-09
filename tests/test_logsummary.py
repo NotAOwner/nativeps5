@@ -46,6 +46,12 @@ class Summary(unittest.TestCase):
         self.assertIn("assert failed", s)
         self.assertIn("self memory limit", s)                     # a guard line
 
+    def test_settings_report_is_not_a_crash(self):
+        # a run-time settings line that names an assert option is the state of a setting, not a crash (HEALTH read it as one)
+        line = "[ps4-settings] patch soft_cmdbuf_assert: Command buffer assert = Log and continue (default; 1 site, first guest 0x8a0c3c)"
+        self.assertIn("crashes    none", ls.summary("[boot] start\n" + line + "\n[end] done"))
+        self.assertNotIn("crashes    none", ls.summary(line + "\n[g] assert failed: x"))
+
     def test_empty_log(self):
         s = ls.summary("")
         self.assertIn("no fps lines", s); self.assertIn("crashes    none", s)

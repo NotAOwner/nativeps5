@@ -30,6 +30,9 @@ TAGGED = re.compile(r"^\[([A-Za-z0-9_.+-]+)\] (?:([EWID]) )?")
 ERR_WORDS = re.compile(r"\bFATAL\b|\bERROR\b|\[RED\]|\bcrash(?:ed)?\b|\bassert|\babort|\bpanic|SIGSEGV|SIGABRT", re.I)
 WARN_WORDS = re.compile(r"\bWARN(?:ING)?\b|\bfailed\b|\bnot readable\b|\bstall(?:ed)?\b", re.I)
 CRASH = re.compile(r"\bFATAL\b|\bcrash(?:ed)?\b|\bassert|\babort|\bpanic|SIGSEGV|SIGABRT|Metal compiler", re.I)
+# a run-time settings report ("[ps4-settings] patch soft_cmdbuf_assert: Command buffer assert = Log and continue ...") names an assert
+# option; it is the state of a setting, not an event
+SETTINGS_LINE = re.compile(r"^\s*\[ps4-settings\]")
 FPS_A = re.compile(r"\bfps: (\d+(?:\.\d+)?)")
 FPS_B = re.compile(r"\[framerate\] frame \d+ measured (\d+(?:\.\d+)?) fps")
 LIVE = re.compile(r"compiling shaders? .*?\+ live (\d+)|compiling shader \(live\) (\d+)")
@@ -141,7 +144,7 @@ def summary(text: str, rj: dict | None = None, out_text: str = "") -> str:
             stalls += 1
         lv = level_of(l)
         nerr += lv == "E"; nwarn += lv == "W"
-        if CRASH.search(l) and len(crash) < 5 and l.strip() not in crash:
+        if CRASH.search(l) and not SETTINGS_LINE.match(l) and len(crash) < 5 and l.strip() not in crash:
             crash.append(l.strip()[:160])
         if GUARD.search(l):
             k = norm(l)
@@ -159,7 +162,7 @@ def summary(text: str, rj: dict | None = None, out_text: str = "") -> str:
         rows.append("fps       no fps lines in the log")
     rows.append("compiles  %s live shader compile(s) at the peak" % live)
     rows.append("stalls    %d stall line(s)" % stalls)
-    rows.append("crashes    %s" % ("%d line(s): %s" % (sum(1 for l in lines if CRASH.search(l)), " | ".join(crash[:2])) if crash else "none"))
+    rows.append("crashes    %s" % ("%d line(s): %s" % (sum(1 for l in lines if CRASH.search(l) and not SETTINGS_LINE.match(l)), " | ".join(crash[:2])) if crash else "none"))
     rows.append("log       %d error line(s), %d warning line(s), %d line(s) in all" % (nerr, nwarn, len(lines)))
     if guard:
         rows.append("guards    " + " | ".join(guard[:3]))
