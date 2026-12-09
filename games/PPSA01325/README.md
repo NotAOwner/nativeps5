@@ -11,9 +11,11 @@ nativeps5-kyty #3), reviewed and folded into v1.4.7.
   `nps5 run PPSA01325 --scene level:<name>` (for example `level:jetpack_mini_12_main`; the profile's `levelargs/args.txt` is the game's
   debug launch line: `-room pri` and `-lvl`, no `-sequence`). Use a copy of your save: the run writes it back. The start shows the
   start area only; the shaders of that part are in the warm list (v1.4.8).
-- **Render size:** the macOS Graphics menu (and the recomp profile) offers native 4K (the default), 1440p, 1080p and 720p, and three
-  MetalFX options that draw the scene at 1440p, 1080p or 720p and upscale it to 4K with the MetalFX spatial scaler. The game's own
-  final colour pass and the HUD stay at full size.
+- **Render size:** the macOS Graphics menu (and the recomp profile) offers native 4K, 1440p, 1080p and 720p, and three MetalFX
+  options that draw the scene at 1440p, 1080p or 720p and upscale it to 4K with the MetalFX spatial scaler. The game's own final
+  colour pass and the HUD stay at full size. Since v1.5.1 the default is MetalFX from 1440p (was native 4K): with ray tracing on,
+  PlayStation Labo took 44.0 ms per frame at native 4K (75 % game speed) and takes 25.3 ms at the new default (100 %); M5 Pro,
+  one run each, 2026-12-09.
 - **Touch pad:** a DualSense touch pad works. Without one, a left-button drag in the game window is one finger on the touch pad and a
   click is a short touch (`NPS5_MOUSE_TOUCHPAD=0` turns it off).
 - **Shader list:** [pipelines.kyplst](pipelines.kyplst) (hashes and keys only, no game code). It is KytyPS5's upstream pipeline list
