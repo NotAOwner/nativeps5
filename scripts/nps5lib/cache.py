@@ -1299,14 +1299,26 @@ def cmd_prepare(ctx, o, runner):
         raise
     finally:
         _note_prepare_failure(ctx, rc)
-        sys.stdout = old
         rd = os.path.join(ctx.scratch, "runs", ctx.tid, "cache-prepare")
+        if os.path.isdir(rd):
+            _health_line(ctx, rd)           # inside the tee: the line is also in prepare.out
+        sys.stdout = old
         try:
             if os.path.isdir(rd):
                 with open(os.path.join(rd, PREPARE_LOG), "w") as f:
                     f.write("".join(tee.parts))
         except OSError as e:
             print("prepare: warning: %s not written (%s)" % (PREPARE_LOG, e), flush=True)
+
+
+def _health_line(ctx, rd):
+    """The HEALTH line of the last prepare pass (health.py, kind prepare). Advice only; NPS5_HEALTH=0 turns it off."""
+    try:
+        spec = importlib.util.spec_from_file_location("nps5_health", os.path.join(HERE, "health.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        m.report(rd, ctx.environ, title=ctx.tid, kind="prepare")
+    except Exception:
+        pass
 
 
 def _note_prepare_failure(ctx, rc):

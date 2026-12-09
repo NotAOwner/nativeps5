@@ -7,6 +7,7 @@ game folder of the package (once) and builds from it.
   nps5 bug-report [<run>|--last] [--out F.zip] [--dry-run]   one zip of redacted text logs + versions + settings for an issue
   nps5 analyze|ab|pics|report ...   frame stats, noise-aware A/B, picture sheets, PR evidence (docs/agents/evidence.md)
   nps5 cache record|merge|share|verify-list|prepare|check|status <id>   pipeline list and compiled caches (games/README.md, Pipeline lists)
+  nps5 health <run dir>...|--last <id> [--json] [--record] [--strict]   one HEALTH line per run: cache cap, replay, live compiles, crash, frozen
   nps5 bench <id> --route NAME [--arm A:... --arm B:...]          benchmark routes of bench.tsv, ABBA, quiet-machine gate
   nps5 regress check|baseline|list [--quick] [--record]            smoke routes, green/red rule, validated.tsv
   nps5 patch <id> --list | --check <native> | <native> <names> [-o COPY]
@@ -70,6 +71,8 @@ def main(argv, environ=None):
     if argv[0] in ("cache", "bench", "regress"):
         sys.path.insert(0, os.path.join(HERE, "nps5lib"))
         return _load(argv[0]).main(argv[1:], environ)
+    if argv[0] == "health":
+        return _load("health").main(argv[1:], environ)
     if argv[0] == "data":
         return _load("data").main(argv[1:], environ)
     if argv[0] == "log":

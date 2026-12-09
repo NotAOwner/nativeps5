@@ -39,7 +39,7 @@ count over the runs), so a floor is regenerated from the pipeline's own numbers,
 (both 0) when the run used any override; without --release it is a WARN.
 A floor lowered because rows were pulled from a list carries "FLOOR FOLLOW <date> (<why>): <old> -> <new> ..." in its reason column; that
 note is printed on every run (floor_notes), so a floor never drops silently."""
-import os, re, sys
+import importlib.util, os, re, sys
 
 GFX_SKIP_MAX = 20
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -381,6 +381,26 @@ def expand_run_dirs(paths):
     return out
 
 
+def health_gate(dirs, mode, title):
+    """The HEALTH line (scripts/nps5lib/health.py) of every run dir given: printed, and a FAIL (crash, frozen frames, driver cache refused,
+    runner verdict, footprint over the guard) fails the gate. Dirs without run.json (log files only) are skipped; NPS5_HEALTH_GATE=0 turns it off."""
+    ok = True
+    try:
+        spec = importlib.util.spec_from_file_location("nps5_health_gate", os.path.join(HERE, "health.py"))
+        h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
+        for d in dirs:
+            good, lines = h.gate_result(d, title=title)
+            ok = ok and good
+            if lines:
+                print("shadergate %s health: %s" % (mode, os.path.basename(os.path.normpath(d))))
+                print("\n".join(("  " + ln) for ln in lines))
+                if not good:
+                    print("  FAIL: HEALTH FAIL (see above)")
+    except Exception as e:
+        print("shadergate: health check skipped (%s)" % (str(e) or type(e).__name__))
+    return ok
+
+
 def main(argv):
     if len(argv) < 2 or argv[0] not in ("prepare", "game", "floors"):
         print(__doc__); return 2
@@ -418,6 +438,7 @@ def main(argv):
         if errs:
             print("shadergate floors: FAIL\n" + "\n".join("  " + e for e in errs)); return 1
         print(row); return 0
+    dirs = [p for p in files if os.path.isdir(p)]
     files = expand_run_dirs(files)
     try:
         allow = read_allow(allow_path)
@@ -427,7 +448,8 @@ def main(argv):
         print("shadergate: %s" % e); return 2
     ok, lines = judge_prepare(text, allow, custom, gpu, route) if mode == "prepare" else judge_game(text, allow, custom, gpu, route, release)
     print("shadergate %s: " % mode + "\n".join(lines))
-    return 0 if ok else 1
+    hok = health_gate(dirs, mode, title)
+    return 0 if ok and hok else 1
 
 
 if __name__ == "__main__":

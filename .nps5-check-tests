@@ -51,6 +51,8 @@ python3 -I tests/test_metal_expected.py   # presence manifest games/<id>/metal-e
 python3 -I tests/test_indreg.py   # indcrash 2026-11-28: the rehearsal r8 in-game regression verdict + save fixture copy rules (synthetic)
 python3 -I -m py_compile scripts/nps5lib/shadergate.py scripts/nps5lib/padcheck.py tests/test_shadergate.py tests/test_shipped_lists.py
 python3 -I tests/test_shipped_lists.py   # every shipped games/*/pipelines.kyplst clean of dirty compute bytes (SAROS exempt until its fix lands; the exemption fails when it is clean)
+python3 -I -m py_compile scripts/nps5lib/health.py tests/test_health.py
+python3 -I tests/test_health.py       # nps5 health: the HEALTH line rules, thresholds, history/trend, frozen, crash, gates, CLI, run/prepare/shadergate hooks (synthetic run dirs)
 python3 -I tests/test_shadergate.py   # prepare gate + zero-live-compile game gate + allowlists + route-aware pad check (synthetic logs)
 python3 -I tests/test_astroeu.py      # PPSA21567 profile, Metal key files and list drift
 python3 -I tests/test_kyplst.py       # pipeline list format, compute padding, shipped lists (SAROS pending its gated repair)

@@ -1692,6 +1692,7 @@ def execute(plan, opts, environ, queue_factory=Queue, popen=subprocess.Popen, ha
         print("nps5 run: %s rc=%s verdict=%s, output in %s" % (plan.tid, rc, rj["verdict"], plan.run_dir))
         note = refresh_metal_after_run(plan, environ)
         if note: print("nps5 run: " + note)
+        if not is_prepare_run(plan): _health(plan.run_dir, plan.tid, environ)     # a prepare prints its own at the end of `nps5 cache prepare`
         if rj["verdict"] in ("EARLY_BLACK", "EARLY_STALL", "ENDED_EARLY"): return 1
         return 0 if rc in (0, 124) and rj["verdict"] in ("DONE_FIXED", "DONE_UNTIL", "TIMEOUT") else exit_code(rc)
     except BaseException as e:
@@ -1704,6 +1705,16 @@ def execute(plan, opts, environ, queue_factory=Queue, popen=subprocess.Popen, ha
         raise
     finally:
         q.release()
+
+
+def _health(run_dir, tid, environ):
+    """The HEALTH line of the run just finished (scripts/nps5lib/health.py). Advice only: never raises, never changes the exit code; NPS5_HEALTH=0 turns it off."""
+    try:
+        spec = importlib.util.spec_from_file_location("nps5_health", os.path.join(HERE, "health.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        m.report(run_dir, environ, title=tid)
+    except Exception:
+        pass
 
 
 def refresh_metal_after_run(plan, environ):
