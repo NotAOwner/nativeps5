@@ -13,6 +13,14 @@ run with the Kyty back end; not every level has been played through, and the kno
   pass out of the scattering request; the runtime puts it back (`NPS5_RY_FOG_INJECT`, a rule of four define names that is checked
   against this build before it applies), so each level gets the game's own fog colour; level 1 costs about 2.5 ms per frame of GPU
   time and about 1 ms per frame of wall time (inside run-to-run noise; the 30 fps pacer keeps 30 fps there).
+- **Upscaling and sharpening (v1.5.1 default):** the game's own FSR 3.0 pass is replaced by MetalFX temporal (`KYTY_METALFX=temporal`,
+  `KYTY_METALFX_UE=fsr30`, the pass's slots are named in `KYTY_METALFX_UE_ROLES`) followed by a contrast-adaptive sharpen
+  (`KYTY_SHARPEN=cas:0.4`); in a USER look at level 1 it looked good, and rymfxcas measured about 2.8 ms less GPU time per frame than
+  FSR 3.0 at the same picture (one arm). Off: `--env KYTY_METALFX=off --env KYTY_METALFX_UE=off --env KYTY_SHARPEN=0`.
+- **Two picture fixes (v1.5.1):** `KYTY_TEXCACHE_FORMAT_SEPARATE=1` (an image written in another numeric format than the cached one at
+  the same address gets its own image: the church level no longer strobes, every frame of one of two per-frame colour sets was black) and
+  `KYTY_STENCIL_SAME_PLANE=1` (a stencil plane's second record follows its holder: the level-1 mushrooms and the character no longer
+  flicker; a USER playtest of the release candidate: "mushrooms look fixed, Rayman fine too, the enemy fine").
 - **Frame pacing:** a 30 fps frame pacer is on by default (`KYTY_PACER=30`): on an M4 Pro 96-98 % of the frames land on 33.3 +-2 ms
   and the game runs at real time (speed 1.00). `--env KYTY_PACER=0` runs uncapped.
 - **Game speed:** the game's tick scheduler runs fixed 1/60 s ticks but clamps the frame time to 2/60 s, so below 30 fps it ran slower
@@ -29,13 +37,18 @@ run with the Kyty back end; not every level has been played through, and the kno
 - **Profile files:** [game.tsv](game.tsv) (every word with its reason and evidence), [promotions.tsv](promotions.tsv) (the register:
   each word's verdict, evidence and state).
 
-## Measured (M4 Pro 20-core GPU, 24 GB)
+## Measured (M4 Pro 20-core GPU, 24 GB; the player path = `nps5 build` app + `nps5 cache prepare` + the profile, 2026-12-09)
 
 | What | Result | Setup |
 |---|---|---|
-| Level 1, walking, uncapped (`KYTY_PACER=0`) | 27.1-27.2 ms per frame (about 37 fps), p99 40.7-42.6 ms, game speed 1.000, 0 shaders compiled while playing, footprint 13.8 GB | test rig = the profile's words with its own prepared cache (v1.5.1 RC check T4, 2026-12-09, one run, two 45 s windows) |
-| Level 1 with the fog injection (v1.5.1 default), uncapped | A-B-A: 28.90 / 29.03 and 28.04 / 27.87 ms per frame without, 29.51 / 29.43 with (GPU +2.4-2.6 ms per frame), game speed 1.00 | test rig, 2026-12-09, one run each, two windows |
-| Level 1 at the 30 fps pacer | 96-98 % of frames on 33.3 +-2 ms, frame-time judder RMS 2.5 / 1.2 ms (11 / 7.8 ms without the pacer), game speed 1.000 | test rig, 2026-12-09 |
+| Level 1 walk at the default 30 fps pacer (release candidate with MetalFX + CAS) | 70-115 s: 33.62 ms per frame, p50 33.3, p99 42.1, GPU 23.6 ms per frame, game speed 0.997; 115-160 s: 33.46 ms, p99 37.1, GPU 23.5 ms, game speed 0.999; 0 shaders, Metal libraries or pipelines compiled while playing; footprint 16.2 GB | v1.5.1 final library, 170 s run, one run; the first 30 s of a run hold the level load (12 of 4672 frames over 100 ms, longest 2.3 s) |
+| The same, before MetalFX + CAS (earlier library of the release candidate) | 70-115 s: 33.81 ms per frame, p99 34.7, GPU 27.9 ms per frame, game speed 0.944 | one run; GPU time per frame fell by 4.3 ms between the two builds (the later one adds MetalFX + CAS and the two picture fixes) |
+| Clouds level (FLM9), default pacer, earlier library | 33.53 / 33.33 ms per frame (windows 70-115 / 115-160 s), p99 36.9 / 33.4, GPU 22.5 / 21.6 ms | one run each; before MetalFX + CAS |
+| Fog level (OMX1 Shields up and down), default pacer, earlier library | 34.41 / 33.85 ms per frame, GPU 33.7 / 33.4 ms (the 30 fps budget is 33.3), game speed 0.999 / 1.000 | one run, before MetalFX + CAS; GPU-bound at the limit |
+| Cold `nps5 cache prepare` | 965 s (16 min), peak footprint 17.0 GB of the 18.4 GB guard, cache 3.04 GB (0.62 GB after compression) | first prepare of the release candidate on the 3,116-shader list |
+| Warm re-prepare on the 3,205-shader list | 3,808 of 3,808 shaders, 2,727 graphics pipelines built, 0 failed | same Mac |
+
+The level runs with a stack-sampling hook inside the run showed hitches while the hook ran; those windows are not quoted.
 
 ## Set it up
 
@@ -44,13 +57,15 @@ run with the Kyty back end; not every level has been played through, and the kno
 3. `scripts/nps5 cache prepare PPSA34056`
 4. `scripts/nps5 run PPSA34056 --play`, or start the `.app` `nps5 build` made.
 
-## Known issues
+## Known issues (to be fixed in v1.5.2)
 
-- Level 1: a mushroom in the background can flicker between bright and dark (partly fixed: `KYTY_STENCIL_WRITE_PARTIAL`; the full fix
-  costs too much frame time so far).
-- On the first load of some levels a character's geometry can stretch for one frame (gone after a respawn).
-- One level shows the far background clouds missing for two frames now and then; it looks like the game's own event, not proven.
+- On the first load of some levels a character's geometry can stretch for one frame (gone after a respawn); a fix (first touch of the
+  vertex heap, `KYTY_DMA_PREFAULT_*`) is in progress and stays off in this release.
+- Black dust where a landing puff should be (known, not diagnosed yet).
+- Two short hitches in the intro movies on the first start after a cache build.
 - Some levels are 20-35 % darker than on the console: the ambient light the ray-traced passes would add is missing (`-noraytracing`).
+- Fog levels such as OMX1 (Shields up and down) run at about 30 fps or just below on an M4 Pro (GPU-bound, see Measured).
+- One level shows the far background clouds missing for two frames now and then; it looks like the game's own event, not proven.
 - No ray tracing (see Picture).
 - A crash (a guest write the host protection refused) was seen once in one level; under investigation
   (`--env NPS5_KYTY_WATCH_REPAIR=1` repairs and reports that state; off by default).
