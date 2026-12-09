@@ -23,7 +23,9 @@ gpu_profile_ban	on
 run_secs	default=150	max=180
 blank_fail_s	150
 stall_fail_s	170
-cache	kind=kyplst	dir=player	app_ver=01.000.000	cap_mb=2048	limit_mb=1792
+# v1.5.1 (main 12-09): cap 3072 / limit 2688 (= 7/8): the rig driver cache is 1743 MiB at 2355 replayed records and the shipped
+# static list holds 2452, so 2048 / 1792 would leave ~50 MiB under the replay limit (a cache over it skips the start replay: finallive).
+cache	kind=kyplst	dir=player	app_ver=01.000.000	cap_mb=3072	limit_mb=2688
 
 # ---- Environment words ----
 # The footprint guard was raised once, by the owner (2026-12-06), from 17408 to 18432 MiB for this title (the 24 GB Mac limit is

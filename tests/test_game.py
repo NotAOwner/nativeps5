@@ -576,9 +576,17 @@ class Ppsa34056ProfileTests(unittest.TestCase):
         p = game.Profile(os.path.join(game.REPO, "games", self.TID))
         words = p.one("cache", "").split("\t")
         self.assertEqual(words[0], "kind=kyplst")
-        self.assertIn("cap_mb=2048", words)
-        self.assertIn("limit_mb=1792", words)            # <= 7/8 of the cap (scripts/nps5lib/cache.py)
+        self.assertIn("cap_mb=3072", words)               # v1.5.1 headroom: the list's cache is ~1.75 GB (2048 left ~50 MiB under the limit)
+        self.assertIn("limit_mb=2688", words)             # = 7/8 of the cap (scripts/nps5lib/cache.py)
         self.assertIn("app_ver=01.000.000", words)
+
+    def test_cache_words_composed(self):
+        spec_c = importlib.util.spec_from_file_location("nps5cache", os.path.join(game.REPO, "scripts", "nps5lib", "cache.py"))
+        c = importlib.util.module_from_spec(spec_c); spec_c.loader.exec_module(c)   # the player cache words the run composes
+        p = game.Profile(os.path.join(game.REPO, "games", self.TID))
+        o = dict(w.split("=", 1) for w in p.one("cache", "").split("\t") if "=" in w)
+        self.assertEqual(c.driver_cap_mb({}, o), 3072)
+        self.assertEqual(c.replay_limit_mb(o, c.driver_cap_mb({}, o)), "2688")
 
     def test_no_diagnostic_or_run_rule_word(self):
         e = self.env()
