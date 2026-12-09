@@ -1812,6 +1812,8 @@ KYTY_RT_BUDGET_GUARD_HOLD_MS	kyty		src/graphics/host_gpu/renderer/renderCompute.
 KYTY_RT_BUDGET_GUARD_LANES	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_RT_DUMP_DIR	kyty		src/graphics/shader/recompiler/ShaderRecompiler.cpp
 KYTY_RT_FUNCTION	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_RT_HW	kyty	1 = recognised guest BVH traversal loops trace with host ray queries over acceleration structures mirroring the guest BVHs (needs VK_KHR_ray_query: KosmicKrisp 0052 on M3 and later; cleared at start-up when the device has none; default off; PPSA01325 profile)	src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_RT_HW_VERIFY	kyty	with KYTY_RT_HW: each patched traversal also runs the guest loop and counts the rays whose results differ (diagnostic)	src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_RT_LOAD_HOLD	kyty	software RT dispatches held while a level streams in (default on, 0 off)	src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_RT_LOAD_HOLD_MAX_MS	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_RT_LOAD_HOLD_PHASE	kyty	0: the load hold triggers on fast file reads only (default 1: also for KYTY_RT_LOAD_HOLD_PHASE_MS after a level opens)	src/graphics/host_gpu/renderer/renderCompute.cpp

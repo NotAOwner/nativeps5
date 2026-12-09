@@ -467,6 +467,45 @@ class PlayroomPhysClampTests(unittest.TestCase):
         self.assertIn("NPS5_PHYS_DTCLAMP_OBJ=" + self.WANT, [r[1] for r in rows])
 
 
+class PlayroomRayTracingTests(unittest.TestCase):
+    """pr10 (2026-12-09, contributed nativeps5 #10): PPSA01325 turns on Kyty's native hardware ray tracing (KYTY_RT_HW=1, Metal ray queries
+    through KosmicKrisp 0052) for PlayStation Labo and keeps the software-RT budget guard for Macs without ray queries. Both are Kyty words:
+    the AnyPS5 back end and the other titles do not get them. The `start` scene (scripts/playroom-start-level.sh) starts without a save."""
+
+    def env(self, tid, gpu="kyty"):
+        p = game.Profile(os.path.join(game.REPO, "games", tid))
+        return {k: v for k, v, _ in game.compose_env(p, gpu)}
+
+    def test_playroom_rt_words_on_kyty_only(self):
+        e = self.env("PPSA01325", "kyty")
+        self.assertEqual(e.get("KYTY_RT_HW"), "1")
+        self.assertEqual(e.get("KYTY_RT_BUDGET_GUARD"), "1")      # guards Labo wherever KYTY_RT_HW turns itself off (M1/M2)
+        a = self.env("PPSA01325", "anyps5")
+        self.assertNotIn("KYTY_RT_HW", a)
+        self.assertNotIn("KYTY_RT_BUDGET_GUARD", a)
+
+    def test_other_titles_without_rt_hw(self):
+        for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
+            if tid != "PPSA01325" and os.path.isfile(os.path.join(game.REPO, "games", tid, "game.tsv")):
+                for gpu in ("kyty", "anyps5"):
+                    self.assertNotIn("KYTY_RT_HW", self.env(tid, gpu), (tid, gpu))
+                    self.assertNotIn("KK_RAYTRACING", self.env(tid, gpu), (tid, gpu))
+
+    def test_start_scene_needs_no_save(self):
+        p = game.Profile(os.path.join(game.REPO, "games", "PPSA01325"))
+        row = game.scene_lookup(p.scenes(), "start")
+        self.assertIsNotNone(row)
+        d = game.scene_dict(row)
+        self.assertIn("-skipIntro", d["args"])
+        self.assertNotIn("-lvl", d["args"])                   # the level is swapped by the overlay, not named
+        self.assertIn(d.get("save"), (None, "", "-"))
+
+    def test_register_row_present(self):
+        with open(os.path.join(game.REPO, "games", "PPSA01325", "promotions.tsv")) as f:
+            rows = [l.rstrip("\n").split("\t") for l in f if l.startswith("PPSA01325\t")]
+        self.assertIn(("KYTY_RT_HW=1", "KEEP"), [(r[1], r[2]) for r in rows])
+
+
 class GuardRowSmallMacTests(unittest.TestCase):
     """revfix 2026-12-03: a fixed NPS5_SELF_MEM_LIMIT_MB profile row above a Mac's own limit (37/48 of its RAM) refuses the title on
     that Mac, so a profile row is only for a title that targets 24 GB Macs. Every other title composes on a 16 GB and an 18 GB Mac
