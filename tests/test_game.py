@@ -559,6 +559,24 @@ class Ppsa34056ProfileTests(unittest.TestCase):
         p = game.Profile(os.path.join(game.REPO, "games", tid or self.TID))
         return {k: v for k, v, _ in game.compose_env(p, gpu)}
 
+    def test_strobe_fix_and_metalfx_cas_rows(self):
+        # v1.5.1 scope change (USER 12-09): the LVD3 strobe fix and MetalFX temporal + CAS are this title's settings (both default off
+        # in the Kyty code); the words are the ones of the USER-approved mcB1 / mcV1 arm. Only this profile names them with these values.
+        e = self.env()
+        self.assertEqual(e.get("KYTY_TEXCACHE_FORMAT_SEPARATE"), "1")
+        self.assertEqual(e.get("KYTY_METALFX"), "temporal")
+        self.assertEqual(e.get("KYTY_METALFX_UE"), "fsr30")
+        self.assertEqual(e.get("KYTY_METALFX_UE_ROLES"),
+                         "color=cd72ea0ff64ae83c:6,depth=cd72ea0ff64ae83c:1,motion=cd72ea0ff64ae83c:3:uv,"
+                         "output=c6a73a4ec52657b4:13,keep=cd72ea0ff64ae83c")
+        self.assertEqual(e.get("KYTY_METALFX_MV_SIGN"), "-1")
+        self.assertEqual(e.get("KYTY_METALFX_JITTER_SIGN"), "1")
+        self.assertEqual(e.get("KYTY_SHARPEN"), "cas:0.4")
+        for tid in ("PPSA21567", "PPSA21564", "PPSA01325"):
+            self.assertNotIn("KYTY_TEXCACHE_FORMAT_SEPARATE", self.env(tid))
+            self.assertNotIn("KYTY_METALFX_UE_ROLES", self.env(tid))
+        self.assertNotEqual(self.env("PPSA07631").get("KYTY_METALFX_UE"), "fsr30")   # the other MetalFX title keeps its own adapter
+
     def test_compile_stats_line_for_the_shader_gate(self):
         # shadergate proves 0 live compiles from the "[kk-archive] stats" line, which KosmicKrisp prints only with KK_COMPILE_STATS
         # (every other shipped title names it; the v1.5.1 player-path prepare gate failed without it)

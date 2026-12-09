@@ -1577,7 +1577,8 @@ KYTY_METALFX_MAX_IN_W	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_METALFX_MV_JITTER	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_METALFX_MV_SIGN	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_METALFX_PASS	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
-KYTY_METALFX_UE	kyty	`log|fsr3`: MetalFX temporal in the Unreal third-party upscaler (FSR3) slot; default off, experimental	src/graphics/host_gpu/renderer/metalfx.cpp
+KYTY_METALFX_UE	kyty	`log|fsr3|log30|fsr30`: MetalFX temporal in the Unreal third-party upscaler (FSR3) slot; `fsr30` = the FSR 3.0 block of a dynamic-resolution title (found in the resource table, see KYTY_METALFX_UE_ROLES); default off, experimental	src/graphics/host_gpu/renderer/metalfx.cpp
+KYTY_METALFX_UE_ROLES	kyty	fsr30 slots: `color=<shader hash>:<slot>,depth=..,motion=..:uv,output=..,keep=<hash>`; which resource-table slot of the FSR 3.0 block is which	src/graphics/host_gpu/renderer/metalfxUe.h
 KYTY_METALFX_UE_SKIP	kyty	`1` skips the FSR3 dispatches when MetalFX takes the slot	src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_META_CLEAR_LOG	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_META_CLEAR_MEMO	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
@@ -1978,7 +1979,7 @@ KYTY_SHADER_PREPARE_ALWAYS	nativeps5	scenes whose pipelines always belong to the
 KYTY_SHADER_VALIDATION_ASYNC	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_SHADER_WRITE_RETICK	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_SHADER_WRITE_RETICK	nativeps5		titles/kyty-preset.env
-KYTY_SHARPEN	kyty	`cas[:<0..1>]` (default off): contrast-adaptive sharpen of the output of the title's own temporal upscale pass, any render size; pipeline built at start-up and in every prepare run; `0` = off	src/graphics/host_gpu/renderer/sharpen.cpp
+KYTY_SHARPEN	kyty	`cas[:<0..1>]` (default off): contrast-adaptive sharpen of the output of the title's own temporal upscale pass or of the MetalFX temporal output (fsr30 adapter, B10G11R11 variant), any render size; pipeline built at start-up and in every prepare run; `0` = off	src/graphics/host_gpu/renderer/sharpen.cpp
 KYTY_SHARPEN	ps5recomp	set by the 01.019 upscaling option gameres720 (cas:0.8)	pkg/emitter/patchstart_test.go
 KYTY_SHORT_F32_HELPERS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_SHORT_SLEEP_BLOCK	kyty		src/common/threads.cpp
@@ -2060,6 +2061,7 @@ KYTY_TEST_SKIP_BUILD_STALL_MS	kyty	test only (default off): the first skip build
 KYTY_TEST_SKIP_SPIRV_TEXT	kyty		tests/ShaderRecompilerComputeTests.cpp
 KYTY_TEST_VULKAN_VALIDATION	kyty		tests/ShaderRecompilerComputeTests.cpp
 KYTY_TEST_VULKAN_VALIDATION_IGNORE	kyty		tests/ShaderRecompilerComputeTests.cpp
+KYTY_TEXCACHE_FORMAT_SEPARATE	kyty	1 = a writing binding (colour target / storage image) of another numeric group (float, normalised, integer) than the cached image at an equal address gets an image of its own instead of a view; block-compressed images never (default off)	src/graphics/host_gpu/renderer/cache/overlapResolve.h
 KYTY_TEXCACHE_OVERLAP_RESOLVE	kyty	1 = equal-address overlap of two declared mip counts keeps separate layouts (default off)	src/graphics/host_gpu/renderer/cache/overlapResolve.h
 KYTY_TEXEL_IMAGE_LOOKUP	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_TEXEL_IMAGE_LOOKUP_STATS	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp

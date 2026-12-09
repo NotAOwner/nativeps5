@@ -94,6 +94,13 @@ env	KYTY_STENCIL_WRITE_PARTIAL=1	gpu=kyty	partial GPU writes into a D32S8 stenci
 env	KYTY_COPY_SLICES=1	gpu=kyty	multi-slice 3D image copies are split into the one-slice copies KosmicKrisp stages (ryrtfault3 12-09; row slices, best9)
 env	KYTY_TEXCACHE_OVERLAP_RESOLVE=1	gpu=kyty	equal-address overlap of two declared mip counts = separate layouts (was a fatal texture-cache abort in 3 of 192 runs; rytexov 12-09; best10)
 env	KYTY_BACK_ADDRESS_BASES=1	gpu=kyty	back flattened-SRT address bases: the colour-grading table is read from its real address (grey wash and black blotches fixed; rynan 12-09; best11)
+env	KYTY_TEXCACHE_FORMAT_SEPARATE=1	gpu=kyty	a writing binding of another numeric group (float against uint) gets its own image instead of a view of the cached one; block-compressed images are never separated (the LVD3 strobe: every frame of one of the two per-frame colour sets black; rystrobe 12-09)
+env	KYTY_METALFX=temporal	gpu=kyty	MetalFX temporal scaler in place of the game's FSR 3.0 pass (USER 12-09: "this metalfx looks good"; rymfxcas ry_mcV1_1209-222152; about -2.8 ms GPU per frame against FSR 3.0 at the same picture)
+env	KYTY_METALFX_UE=fsr30	gpu=kyty	the MetalFX adapter takes the game's FSR 3.0 block (found in the resource table, dynamic resolution) as its input
+env	KYTY_METALFX_UE_ROLES=color=cd72ea0ff64ae83c:6,depth=cd72ea0ff64ae83c:1,motion=cd72ea0ff64ae83c:3:uv,output=c6a73a4ec52657b4:13,keep=cd72ea0ff64ae83c	gpu=kyty	which slot of the FSR 3.0 block is colour, depth, motion (uv) and output (shader hash : slot, from the level-1 captures)
+env	KYTY_METALFX_MV_SIGN=-1	gpu=kyty	motion vector sign of this game for the MetalFX scaler
+env	KYTY_METALFX_JITTER_SIGN=1	gpu=kyty	jitter sign of this game for the MetalFX scaler
+env	KYTY_SHARPEN=cas:0.4	gpu=kyty	contrast-adaptive sharpen after the MetalFX output (strength 0.4; the B10G11R11 variant)
 env	KYTY_PACER=30	gpu=kyty	frame pacer at 30 fps (USER 12-09: on by default for this title): 96-98 % of frames on 33.3 +-2 ms, judder RMS 11 / 7.8 -> 2.5 / 1.2 ms, game speed 1.000 (ryopt2 12-09; best12p row pacer). Off: --env KYTY_PACER=0
 env	NPS5_TICK_MAXDT=0x81c7928,0x743a760,0xa4,4,0xa0:2	-	the gameplay tick scheduler's frame clamp 2/60 -> 4/60 s (only after its vtable and accumulator mode match; the tick stays 1/60 s): game speed in gameplay 0.95-0.98 -> 1.00, walking 0.89 -> 0.98, frame rate unchanged (rypace 12-07; row tickclamp)
 env	KYTY_PIPELINE_ADOPT=1	gpu=kyty	the start replay hands its pipelines over instead of destroying them (as PPSA38500): with SKIP_PROBE + PREFETCH=0 0 skipped draws on three levels (was 10-153) and 0 compile hitches (ryjournal 12-09 rj3-rj5)
