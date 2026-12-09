@@ -38,8 +38,11 @@ nativeps5-kyty #3), reviewed and folded into v1.4.7.
   on an M5 Pro (box 3, Labo started with the script below, one run per side, 2026-12-06 and 2026-12-09): with it the
   lighting and shadows are correct and the hitches are gone (no frame over 100 ms), but a frame takes 44-45 ms (22.4-22.6
   fps), so the game runs at 74-75 % of its speed (frames over 33.3 ms slow the game clock); without it 27.9-32.7 fps, black,
-  90-92 % game speed. On M1/M2, or with `KK_RAYTRACING=0`, `KYTY_RT_HW` turns itself off and the guard runs as before (the
-  word still re-keys the shader cache: prepare again after changing it). Start in Labo without a save:
+  90-92 % game speed. On by default (decided 2026-12-09: the correct picture is worth the speed). The ray tracing pipelines
+  are built at start-up (Kyty `KYTY_RT_HW_PREWARM`), so after `nps5 cache prepare` the first Labo frame compiles nothing
+  (box 3, 2026-12-09, fresh prepare then Labo: 0 shaders, 0 Metal libraries, 0 pipelines in play, against 6 libraries and 6
+  pipelines, about 0.5 s, before; 22.7 fps, lit). On M1/M2, or with `KK_RAYTRACING=0`, `KYTY_RT_HW` turns itself off and the
+  guard runs as before (the word still re-keys the shader cache: prepare again after changing it). Start in Labo without a save:
   `scripts/playroom-start-level.sh ps_labo_00`.
 - **Profile files:** [game.tsv](game.tsv), [scenes.tsv](scenes.tsv), [promotions.tsv](promotions.tsv).
 

@@ -37,6 +37,7 @@ How to read it:
 | 2026-11-15 | Menu blur at low quality | PPSA30552 menu | -9.5 ms in 2 of 2 interleaved pairs; changes the look, user's decision | One widget made two 4K passes and 146 MiB of copies per frame |
 | 2026-11-15 | Lean HLE shims and clock | microbenchmarks | malloc+free 13.4 -> 6.8 ns; process clock 16.1 -> 2.9 ns | Fewer layers at the call boundary |
 | 2026-11-17 | Offline root-causing of a picture bug | PPSA21564 video clips | a two-pitch simulation reproduced the frame dump exactly before any run | The cause was in the video HLE, not in the GPU back end where everyone looked |
+| 2026-12-09 | Start-up prewarm of the hardware ray tracing pipelines (Kyty `KYTY_RT_HW_PREWARM`) | PPSA01325 PlayStation Labo, after a fresh prepare (n=1) | live compiles 6 Metal libraries + 6 pipelines (about 0.5 s) -> 0 / 0; 22.7 fps, lit; prewarm 37 ms per start | The 6 were named from the MSL the driver's library cache collected during the failing run: 2 lazily created Kyty pipelines and 4 driver helpers (instance conversion, one copy kernel per `vkCmdUpdateBuffer` alignment) that the driver builds while commands are RECORDED, so a never-submitted command buffer at start-up reaches them |
 
 ## 2. What did not work
 
