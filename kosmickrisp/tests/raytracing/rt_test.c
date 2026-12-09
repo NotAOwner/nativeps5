@@ -11,6 +11,8 @@
 // Each ray checks type, t, instance id, custom index, primitive, geometry, front face, the ray flags read back and
 // the object-space origin. Four shader variants: opaque / non-opaque candidates, TLAS from the descriptor / from a
 // device address. Then a MODE_UPDATE rebuild of a BLAS (its triangle moved from z = 0 to z = 2) changes t from 1 to 3.
+// Last, Kyty's per-dispatch pattern in ONE command buffer (oneCommandBuffer): instances written by vkCmdUpdateBuffer,
+// the same TLAS built, traced, rewritten and built again, traced again; each pass must see its own instances.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -178,6 +180,25 @@ static Ray ray(float x, float y, uint32_t flags, uint32_t mask) {
 static VkDescriptorSetLayout dsl;
 static VkPipelineLayout layout;
 
+// Compares the output of a trace (two uvec4 per ray, rt.comp) with the expected hits; returns the mismatch count.
+static int check(const uint32_t* o, const Ray* rays, const Want* want, uint32_t n, uint32_t baseFlags, const char* label) {
+    int bad = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t* a = &o[i * 8];
+        uint32_t type = a[0]; float tt, ox, oy; memcpy(&tt, &a[1], 4); memcpy(&ox, &a[6], 4); memcpy(&oy, &a[7], 4);
+        uint32_t id = a[2] & 0xffff, cust = a[2] >> 16, prim = a[3] & 0xffff, geom = a[3] >> 16, front = a[4], flags = a[5];
+        const Want* x = &want[i];
+        const uint32_t wantFlags = rays[i].flags | baseFlags;
+        int ok = type == x->type && flags == wantFlags &&
+                 (type == 0 || (fabsf(tt - x->t) < 1e-3f && id == x->inst && cust == x->cust && prim == x->prim &&
+                                geom == x->geom && front == x->front && fabsf(ox - x->ox) < 1e-3f && fabsf(oy - x->oy) < 1e-3f));
+        printf("[%s] ray %2u: type %u t %.3f inst %u custom %u prim %u geom %u front %u flags 0x%x obj (%.2f, %.2f)  %s\n",
+               label, i, type, tt, id, cust, prim, geom, front, flags, ox, oy, ok ? "ok" : "MISMATCH");
+        bad += !ok;
+    }
+    return bad;
+}
+
 // Traces the rays with a shader variant; returns the mismatch count.
 static int trace(const char* shader, int addr, uint32_t baseFlags, const AS* t, const Ray* rays, const Want* want, uint32_t n, const char* label) {
     Buf rb = mk(n * sizeof(Ray), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT); memcpy(rb.map, rays, n * sizeof(Ray));
@@ -204,23 +225,94 @@ static int trace(const char* shader, int addr, uint32_t baseFlags, const AS* t, 
     vkCmdPushConstants(cb, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, 8, &t->addr);
     vkCmdDispatch(cb, n, 1, 1);
     submit(cb);
-
-    int bad = 0;
-    const uint32_t* o = ob.map;
-    for (uint32_t i = 0; i < n; i++) {
-        const uint32_t* a = &o[i * 8];
-        uint32_t type = a[0]; float tt, ox, oy; memcpy(&tt, &a[1], 4); memcpy(&ox, &a[6], 4); memcpy(&oy, &a[7], 4);
-        uint32_t id = a[2] & 0xffff, cust = a[2] >> 16, prim = a[3] & 0xffff, geom = a[3] >> 16, front = a[4], flags = a[5];
-        const Want* x = &want[i];
-        const uint32_t wantFlags = rays[i].flags | baseFlags;
-        int ok = type == x->type && flags == wantFlags &&
-                 (type == 0 || (fabsf(tt - x->t) < 1e-3f && id == x->inst && cust == x->cust && prim == x->prim &&
-                                geom == x->geom && front == x->front && fabsf(ox - x->ox) < 1e-3f && fabsf(oy - x->oy) < 1e-3f));
-        printf("[%s] ray %2u: type %u t %.3f inst %u custom %u prim %u geom %u front %u flags 0x%x obj (%.2f, %.2f)  %s\n",
-               label, i, type, tt, id, cust, prim, geom, front, flags, ox, oy, ok ? "ok" : "MISMATCH");
-        bad += !ok;
-    }
     (void)addr;
+    return check(ob.map, rays, want, n, baseFlags, label);
+}
+
+// Kyty's per-dispatch pattern (NativeRayTracing::Prepare before each patched dispatch, several per frame): in ONE
+// command buffer the instances are written on the GPU (vkCmdUpdateBuffer, a KosmicKrisp meta dispatch), the same
+// TLAS is built into the same structure with the same scratch, rays trace it, then the instances change and the TLAS
+// is built again for a second trace. Pass 0: instance 0 = BLAS A at x + 0 (custom 21), instance 1 a null reference;
+// pass 1: instance 0 null, instance 1 = A at x + 10 (custom 32). A pass that sees the other pass's instances shows
+// the wrong hit: the instance writes must reach the conversion kernel, each build its trace, and the first trace must
+// finish before the rebuild overwrites the structure (the barriers KosmicKrisp records for these Vulkan barriers).
+static int oneCommandBuffer(uint64_t blas, const char* shader, uint32_t baseFlags, const char* label) {
+    enum { NI = 2, NRAYS = 2 };
+    const Inst frames[2][NI] = {
+        {inst(0, 21, 0xff, 0, blas), inst(10, 22, 0xff, 0, 0)},
+        {inst(0, 31, 0xff, 0, 0), inst(10, 32, 0xff, 0, blas)},
+    };
+    const Ray rays[NRAYS] = {ray(0.25f, 0.25f, 0, 0xff), ray(10.25f, 0.25f, 0, 0xff)};
+    const Want want[2][NRAYS] = {
+        {{1, 1, 0, 21, 0, 0, 0, 0.25f, 0.25f}, {0}},
+        {{0}, {1, 1, 1, 32, 0, 0, 0, 0.25f, 0.25f}},
+    };
+    Buf instb = mk(NI * sizeof(Inst), VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    VkAccelerationStructureGeometryKHR tg = {VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};
+    tg.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR; tg.flags = VK_GEOMETRY_OPAQUE_BIT_KHR;
+    tg.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
+    tg.geometry.instances.data.deviceAddress = instb.addr;
+    VkAccelerationStructureBuildGeometryInfoKHR ti = {VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};
+    ti.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR; ti.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;
+    ti.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR; ti.geometryCount = 1; ti.pGeometries = &tg;
+    uint32_t ni = NI;
+    VkAccelerationStructureBuildSizesInfoKHR tsz = {VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
+    pSizes(dev, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &ti, &ni, &tsz);
+    AS t = mkAS(VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, tsz.accelerationStructureSize);
+    Buf scratch = mk(tsz.buildScratchSize + 256, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    ti.dstAccelerationStructure = t.as; ti.scratchData.deviceAddress = (scratch.addr + 255) & ~255ull;
+    VkAccelerationStructureBuildRangeInfoKHR range = {NI, 0, 0, 0};
+    const VkAccelerationStructureBuildRangeInfoKHR* pr = &range;
+
+    VkComputePipelineCreateInfo pci = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    pci.stage = (VkPipelineShaderStageCreateInfo){VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, load(shader), "main"};
+    pci.layout = layout; VkPipeline pipe; CHECK(vkCreateComputePipelines(dev, VK_NULL_HANDLE, 1, &pci, NULL, &pipe));
+    VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 2}, {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4}};
+    VkDescriptorPoolCreateInfo dpci = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 2, 2, ps};
+    VkDescriptorPool dp; CHECK(vkCreateDescriptorPool(dev, &dpci, NULL, &dp));
+    Buf rb = mk(NRAYS * sizeof(Ray), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT); memcpy(rb.map, rays, sizeof rays);
+    Buf ob[2]; VkDescriptorSet ds[2];
+    for (int k = 0; k < 2; k++) {
+        ob[k] = mk(NRAYS * 32, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        VkDescriptorSetAllocateInfo dai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, dp, 1, &dsl};
+        CHECK(vkAllocateDescriptorSets(dev, &dai, &ds[k]));
+        VkWriteDescriptorSetAccelerationStructureKHR wa = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR, NULL, 1, &t.as};
+        VkDescriptorBufferInfo bo = {ob[k].buf, 0, VK_WHOLE_SIZE}, br = {rb.buf, 0, VK_WHOLE_SIZE};
+        VkWriteDescriptorSet w[3] = {
+            {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, &wa, ds[k], 0, 0, 1, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR},
+            {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds[k], 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, NULL, &bo},
+            {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds[k], 2, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, NULL, &br}};
+        vkUpdateDescriptorSets(dev, 3, w, 0, NULL);
+    }
+
+    VkCommandBuffer cb = begin();
+    for (int k = 0; k < 2; k++) {
+        // The previous pass's build read the instances and its trace read the structure: both before these writes.
+        VkMemoryBarrier before = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_SHADER_READ_BIT,
+                                  VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR};
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, 1, &before, 0, NULL, 0, NULL);
+        vkCmdUpdateBuffer(cb, instb.buf, 0, sizeof frames[k], frames[k]);
+        VkMemoryBarrier written = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT,
+                                   VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR};
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, 0, 1, &written, 0, NULL, 0, NULL);
+        pBuild(cb, 1, &ti, &pr);
+        VkMemoryBarrier built = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
+                                 VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_SHADER_READ_BIT};
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &built, 0, NULL, 0, NULL);
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+        vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, 1, &ds[k], 0, NULL);
+        vkCmdPushConstants(cb, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, 8, &t.addr);
+        vkCmdDispatch(cb, NRAYS, 1, 1);
+    }
+    submit(cb);
+
+    char name[128];
+    int bad = 0;
+    for (int k = 0; k < 2; k++) {
+        snprintf(name, sizeof name, "%s, pass %d", label, k);
+        bad += check(ob[k].map, rays, want[k], NRAYS, baseFlags, name);
+    }
     return bad;
 }
 
@@ -339,6 +431,10 @@ int main(int argc, char** argv) {
     blasBuild(&U, VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR);
     TU = tlas(&iu, 1);
     bad += trace("rt.spv", 0, 0x1, &TU, &ru, &w3, 1, "update, after");
+
+    // One command buffer, the same TLAS built twice from GPU-written instances (Kyty's pattern).
+    bad += oneCommandBuffer(A.as.addr, "rt.noopaque.addr.spv", 0x2, "one command buffer, noopaque, address");
+    bad += oneCommandBuffer(A.as.addr, "rt.spv", 0x1, "one command buffer, opaque");
 
     printf(bad ? "FAILED (%d mismatches)\n" : "PASSED\n", bad);
     return bad ? 1 : 0;
