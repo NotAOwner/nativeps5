@@ -18,8 +18,8 @@ run with the Kyty back end; not every level has been played through, and the kno
 - **Game speed:** the game's tick scheduler runs fixed 1/60 s ticks but clamps the frame time to 2/60 s, so below 30 fps it ran slower
   than real time; the profile raises the clamp to 4/60 s (`NPS5_TICK_MAXDT`, applied only after the scheduler object's vtable and mode
   match this build; the tick itself stays 1/60 s).
-- **Shader list:** [pipelines.kyplst](pipelines.kyplst) (hashes and keys only, no game code): 3,116 shaders, 3,696 permutations,
-  2,452 pipelines from automated starts of 78 levels and play sessions. Run `scripts/nps5 cache prepare PPSA34056` once after
+- **Shader list:** [pipelines.kyplst](pipelines.kyplst) (hashes and keys only, no game code): 3,119 shaders, 3,701 permutations,
+  2,467 pipelines from automated starts of 78 levels and play sessions. Run `scripts/nps5 cache prepare PPSA34056` once after
   `nps5 build` (and after every update of nativeps5 that changes the Kyty code generation). The driver cache cap is 3072 MiB with a
   replay limit of 2688 MiB (the list's cache is about 1.75 GB).
 - **Movies and audio:** the movies (VP9) decode in the VideoToolbox hardware decoder (`NPS5_RY_VP9_HOST=vt`), their Opus audio through
