@@ -444,9 +444,9 @@ class Rules(Base):
         r = self.an(d)
         self.assertEqual(H.verdict_of(r), "FAIL")
 
-    def test_no_game_names_in_module(self):
+    def test_no_title_ids_in_module(self):
         src = open(os.path.join(HERE, "..", "scripts", "nps5lib", "health.py")).read().lower()
-        for w in ("astro", "saros", "rayman", "ppsa", "cronos", "paper mario"):
+        for w in ("ppsa", "cusa", "title_id"):
             self.assertNotIn(w, src)
 
 
