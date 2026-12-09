@@ -29,13 +29,18 @@ nativeps5-kyty #3), reviewed and folded into v1.4.7.
   ([keyboard.md](../../docs/keyboard.md#opt-in-number-keys-all-off-by-default)). Single player; falls may still send you back.
 - **Physics (v1.4.8):** the profile clamps three per-frame object updates (a plant, the grass mover, the fan lift) to 1/60 s.
   `--env NPS5_PHYS_LIVE_KEY=1` makes Shift+9 switch these clamps on and off in game (the message shows the state), for comparing.
-- **Ray tracing (PlayStation Labo):** Labo's lighting comes from a ray tracing compute kernel (a software BVH walk). Run as
-  the game's own loop it spun up to the loop cap: about 800 ms per frame and black lighting. The profile sets `KYTY_RT_HW=1`:
-  the kernel traces with Metal ray queries (KosmicKrisp patch 0052, M3 and later). Two causes had to be fixed for that:
-  Kyty's matcher for Playroom's wave32 traversal, and the TLAS pages, which had no cached buffer and read as zeros through
-  the page table, so every lane fell back to the spinning loop. Measured on an M5 Pro: frame p95 43 ms (was about 740 ms),
-  correct lighting and shadows. On M1/M2, or with `KK_RAYTRACING=0`, `KYTY_RT_HW` turns itself off and the game's loop runs
-  under `KYTY_RT_BUDGET_GUARD`. Start in Labo without a save: `scripts/playroom-start-level.sh ps_labo_00`.
+- **Ray tracing (PlayStation Labo; contributed by AsynchronousAI, nativeps5 #10 and nativeps5-kyty #5):** Labo's lighting
+  comes from a ray tracing compute kernel (a software BVH walk). Run as the game's own loop it spins up to the loop cap, so
+  `KYTY_RT_BUDGET_GUARD` skips those dispatches: the lighting is black and about once in 10 s a frame takes 0.7-0.9 s. The
+  profile sets `KYTY_RT_HW=1`: the kernel traces with Metal ray queries (KosmicKrisp patch 0052, M3 and later). It needs a
+  Kyty with nativeps5-kyty #5 (the matcher for Playroom's wave32 traversal, and the TLAS pages made resident before the
+  page table is built: without a cached buffer they read as zeros and every lane fell back to the spinning loop). Measured
+  on an M5 Pro (box 3, Labo started with the script below, one run per side, 2026-12-06 and 2026-12-09): with it the
+  lighting and shadows are correct and the hitches are gone (no frame over 100 ms), but a frame takes 44-45 ms (22.4-22.6
+  fps), so the game runs at 74-75 % of its speed (frames over 33.3 ms slow the game clock); without it 27.9-32.7 fps, black,
+  90-92 % game speed. On M1/M2, or with `KK_RAYTRACING=0`, `KYTY_RT_HW` turns itself off and the guard runs as before (the
+  word still re-keys the shader cache: prepare again after changing it). Start in Labo without a save:
+  `scripts/playroom-start-level.sh ps_labo_00`.
 - **Profile files:** [game.tsv](game.tsv), [scenes.tsv](scenes.tsv), [promotions.tsv](promotions.tsv).
 
 ## Set it up
