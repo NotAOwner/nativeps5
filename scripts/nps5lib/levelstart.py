@@ -26,11 +26,16 @@ def check_level(level):
 
 def _game(environ, repo):
     from nps5lib import pkgsource, run as runmod
-    titles = runmod.parse_titles_env(os.path.join(environ.get("NPS5_PUBLIC_DIR", repo), "titles", TITLE + ".env"), environ)
+    path = os.path.join(environ.get("NPS5_PUBLIC_DIR", repo), "titles", TITLE + ".env")
+    try:
+        titles = runmod.parse_titles_env(path, environ)
+    except runmod.Refuse as e:
+        raise Err(str(e))
     if environ.get("NPS5_APP0_DIR"):
         titles["GAME"] = environ["NPS5_APP0_DIR"]
     if not (titles.get("GAME") or titles.get("APP0")):
-        titles["GAME"] = os.path.join(os.path.expanduser("~"), "Games", "Astro's Playroom")
+        # the same place `nps5 run` reads the game from: no guessed default folder
+        raise Err("no game: set GAME in %s to the dump folder or the .pkg (as for nps5 run)" % path)
     return pkgsource, titles, pkgsource.detect(titles, environ, environ.get("NPS5_SCRATCH", ""))
 
 

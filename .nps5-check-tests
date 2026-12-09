@@ -56,6 +56,8 @@ python3 -I tests/test_astroeu.py      # PPSA21567 profile, Metal key files and l
 python3 -I tests/test_kyplst.py       # pipeline list format, compute padding, shipped lists (SAROS pending its gated repair)
 python3 -I tests/test_kk_prereqs.py   # build-kosmickrisp.sh --check-tools (spirv-llvm-translator, issue #6) and the BUILDING.md brew line (fake brew prefix)
 python3 -I tests/test_pkgsource.py    # the dump as a folder, a stub tree or the .pkg itself: detection, game folder, package words (synthetic)
+python3 -I -m py_compile scripts/nps5lib/levelstart.py tests/test_levelstart.py
+python3 -I tests/test_levelstart.py   # scripts/playroom-start-level.sh: level names, level files from a folder or a .pkg, the overlay (synthetic)
 python3 -I tests/test_buildid.py      # one build ID for SELF / fake-signed SELF / unwrapped ELF; build rows; nps5 run resolution (synthetic)
 python3 -I -m py_compile tools/pack_standalone_app.py tests/test_pack_standalone_app.py
 python3 -I tests/test_pack_standalone_app.py   # nps5 build packer: env rewrite, absolute-path check, bundle check, no dump moves

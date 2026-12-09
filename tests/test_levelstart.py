@@ -57,6 +57,37 @@ class LevelStartTests(unittest.TestCase):
         with self.assertRaises(levelstart.Err):
             levelstart.read_level("lvl_c", {}, "/srv", game=game, client=FakeClient(entries))
 
+    def test_no_game_named(self):
+        # no titles/PPSA01325.env and no NPS5_APP0_DIR: a clear refusal naming the file, not a guessed folder
+        with tempfile.TemporaryDirectory() as t:
+            with self.assertRaises(levelstart.Err) as cm:
+                levelstart.read_level("lvl_a", {"NPS5_PUBLIC_DIR": t, "NPS5_SCRATCH": t}, t)
+            self.assertIn(os.path.join(t, "titles", "PPSA01325.env"), str(cm.exception))
+
+    def test_bad_titles_file_is_an_err(self):
+        # a malformed titles file is reported as the script's own error (run.Refuse would end in a traceback)
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, "titles"))
+            with open(os.path.join(t, "titles", "PPSA01325.env"), "w") as f:
+                f.write("NOT_A_KEY=1\n")
+            with self.assertRaises(levelstart.Err):
+                levelstart.read_level("lvl_a", {"NPS5_PUBLIC_DIR": t, "NPS5_SCRATCH": t}, t)
+
+    def test_app0_dir_wins(self):
+        # NPS5_APP0_DIR (as nps5 run) names the dump folder even when the titles file names no game
+        with tempfile.TemporaryDirectory() as t:
+            app0 = os.path.join(t, "dump")
+            d = os.path.join(app0, "data", "prein", "levels", "lvl_a")
+            os.makedirs(d)
+            os.makedirs(os.path.join(app0, "sce_sys"))
+            with open(os.path.join(app0, "eboot.bin"), "wb") as f:
+                f.write(b"\0" * 16)
+            for n in levelstart.FILES:
+                with open(os.path.join(d, n), "wb") as f:
+                    f.write(n.encode())
+            env = {"NPS5_PUBLIC_DIR": t, "NPS5_SCRATCH": os.path.join(t, "scratch"), "NPS5_APP0_DIR": app0}
+            self.assertEqual(levelstart.read_level("lvl_a", env, t), {n: n.encode() for n in levelstart.FILES})
+
     def test_overlay_replaced(self):
         with tempfile.TemporaryDirectory() as t:
             root = os.path.join(t, "ovl")
