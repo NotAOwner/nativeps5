@@ -866,6 +866,7 @@ KK_PIPELINE_ARCHIVE_SIGTERM	kosmickrisp		bridge/mtl_compiler.m
 KK_PIPELINE_CACHE_BORROW	kosmickrisp	`<hex address>:<hex size>` of a read-only mapping the pipeline cache may keep pointers into instead of copying (packed Metal source, cache objects, precompiled NIR); set by Kyty with KYTY_DRIVER_CACHE_PERSIST_MAP=1, not by hand (v1.5.0, default unset)	src/vulkan/runtime/vk_pipeline_cache.c
 KK_PIPELINE_CACHE_BORROW	kyty	Kyty sets it for KosmicKrisp to the payload range of the mapped driver cache when KYTY_DRIVER_CACHE_PERSIST_MAP=1 (v1.5.0)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KK_QUEUE_ERROR_EXIT	kosmickrisp	exit 74 after a Metal queue 'access revoked' error, once every waiter's event has been raised	vulkan/kk_safety.c
+KK_RAYTRACING	kosmickrisp	0 hides VK_KHR_acceleration_structure and VK_KHR_ray_query (exposed on Apple GPU family 9, M3 and later; patch 0052)	vulkan/kk_physical_device.c
 KK_RP_LIVE_FILE	kosmickrisp		vulkan/kk_cmd_buffer.c
 KK_RP_MERGE	kosmickrisp	`1` merges render passes by deferring the encoder end; measured: nothing to merge (0-1 per second)	vulkan/kk_cmd_buffer.c
 KK_RP_NOLOAD_DIAG	kosmickrisp	DIAGNOSTIC, wrong picture by design: every attachment load becomes 'don't care'	vulkan/kk_cmd_buffer.c
