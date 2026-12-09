@@ -23,7 +23,7 @@ gpu_profile_ban	on
 run_secs	default=150	max=180
 blank_fail_s	150
 stall_fail_s	170
-cache	kind=kyplst	dir=player	app_ver=01.000.000
+cache	kind=kyplst	dir=player	app_ver=01.000.000	cap_mb=2048	limit_mb=1792
 
 # ---- Environment words ----
 # The footprint guard was raised once, by the owner (2026-12-06), from 17408 to 18432 MiB for this title (the 24 GB Mac limit is
