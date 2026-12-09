@@ -749,7 +749,7 @@ APS5_WRITTEN_SHADOW_MAX_KIB	anyps5		core/libs/prx/libSceAgcDriver/Graphics/src/G
 APS5_WRITTEN_SHADOW_MIN_KIB	anyps5		core/libs/prx/libSceAgcDriver/Graphics/src/GuestBufferMemory.cpp
 APS5_X	anyps5		tools/tests/test_title_run.py
 APS5_X	nativeps5		tests/test_evidence_ab_report.py
-ASTROHYBRID_CACHE_TITLE_ID	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
+ASTROHYBRID_CACHE_TITLE_ID	kyty	title id the pipeline list and cache files are keyed by (a Kyty title without it ignores its kyplst list)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 ASTROHYBRID_COMMIT_EPOCH_FASTPATH	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 ASTROHYBRID_DLSS	kyty		src/graphics/host_gpu/renderer/dlss.cpp
 ASTROHYBRID_DLSSG	kyty		src/graphics/host_gpu/renderer/frameGen.cpp
@@ -890,6 +890,7 @@ KYTY_ALIAS_CPU_WRITE_DIAGNOSTICS	nativeps5		titles/kyty-preset.env
 KYTY_ALIAS_REBUILD_PARTIAL	kyty	1 = a partly owned render target is rebuilt only in the blocks it does not own (v1.2; the ASTRO BOT profile sets 1)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_ALIAS_REBUILD_PRESERVE_TIGHT	kyty	1 = a partial render-target rebuild (KYTY_ALIAS_REBUILD_PARTIAL=1) moves only the blocks it owns (default 1 in the ASTRO BOT profile since v1.2.2, 0 = off; verify = also compare with the whole-segment move on the GPU)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_ALIAS_SYNC_SKIP	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_ALIAS_WRITE_SUPERSEDES	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_ALPHA_TO_MASK	kyty		src/graphics/guest_gpu/command_processor/pm4Handlers.cpp
 KYTY_AMD_CPU	kyty		src/main.cpp
 KYTY_AMD_CPU_TIMING	kyty		src/loader/x64InstructionEmulator.cpp
@@ -918,15 +919,26 @@ KYTY_AUDIO_STEREO_DOWNMIX	kyty		src/libs/audio.cpp
 KYTY_AUDIO_TRACE	kyty		src/libs/audioDiag.h
 KYTY_BACKING_INPLACE	kyty		src/kernel/memory.cpp
 KYTY_BACKING_INPLACE_VERIFY	kyty		src/graphics/host_gpu/renderer/drawPrep/drawPrep.cpp
+KYTY_BACK_ADDRESS_BASES	kyty	1 = back flattened-SRT address bases with a buffer at their real address (default off; PPSA34056 profile)	src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_BARRIER_BATCH	kyty		src/graphics/host_gpu/renderer/context.cpp
 KYTY_BARRIER_SINK	kyty		src/graphics/host_gpu/renderer/context.cpp
 KYTY_BDA_DIRTY_LOG	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_DIRTY_LOG_VERIFY	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_DRAW_LOG	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_BDA_FENCE	kyty	1 = lazy BDA write settle on a certified write fence (codegen; default off; PPSA34056 profile)	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_FENCE_BOUNDED	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_FENCE_DIAG	kyty		src/graphics/shader/recompiler/CodegenFingerprint.cpp
+KYTY_BDA_FENCE_EXACT	kyty	1 = a certified fence settle owns only its fence bytes, not whole pages (default off)	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_FENCE_FLIP	kyty	gate = flip completion waits for pending fence settles instead of draining at the flip (with KYTY_BDA_FENCE)	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_FENCE_HISTORY	kyty	<n> synchronous job-program settles certified from the last n fence witnesses (default 0 = off)	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_HOT_SYNC	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_HOT_SYNC_VERIFY	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_INCREMENTAL_SYNC	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_INCREMENTAL_SYNC	nativeps5		titles/kyty-preset.env
+KYTY_BDA_LAZY_SETTLE	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_LAZY_SETTLE_FLIP	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_LAZY_SETTLE_SYNC	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_LAZY_SETTLE_WIDE	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_PAGETABLE_MB	kyty	size in MiB of the dense BDA page table; default 0 = the whole 512 MiB table; 64 covers guest addresses below 128 GiB and prints a warning if a buffer lies above; no effect with the sparse table	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_PAGETABLE_SPARSE	kyty		src/graphics/presentation/window/vulkanWindow.cpp
 KYTY_BDA_PAGETABLE_SPARSE	nativeps5		titles/kyty-preset.env
@@ -936,6 +948,7 @@ KYTY_BDA_STORE_LOG_STATS	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.
 KYTY_BDA_STRUCT_LOG	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_SYNC_EPOCH	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_SYNC_EPOCH_VERIFY	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_BDA_SYNC_EXACT	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_SYNC_PER_SUBMISSION	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BDA_WRITES	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BINDING_EPOCH_MEMO	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
@@ -946,6 +959,9 @@ KYTY_BINDING_MEMO_CROSS_EPOCH	kyty		src/graphics/host_gpu/renderer/cache/bufferC
 KYTY_BINDING_MEMO_STATS	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BINDING_MEMO_TOUCH	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_BINDING_MEMO_TOUCH	nativeps5		titles/kyty-preset.env
+KYTY_BINDLESS	kyty	1 = bindless images (descriptor indexing) for titles that need runtime image heaps	src/graphics/presentation/window/vulkanWindow.cpp
+KYTY_BINDLESS_3D_AS_ARRAY	kyty	1 = a 3D image in a bindless heap is bound as a 2D array view (with KYTY_BINDLESS)	src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_BINDLESS_RECORD_RETRY	kyty	1 = a bindless record that misses an image is retried after the heap fills (with KYTY_BINDLESS)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_BLEND_ALPHA_REMAP	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_BORDERLESS	kyty		src/graphics/presentation/window/window.cpp
 KYTY_BRANCHLESS_LDS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
@@ -967,7 +983,14 @@ KYTY_CAPTURE_SHADER_DETAILS	nativeps5		titles/kyty-preset.env
 KYTY_CB_METADATA_MATERIALIZE	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_CB_SHADER_MASK_EXPORTS	kyty		src/graphics/shader/shaderPixelParameter.cpp
 KYTY_CB_SHADER_MASK_EXPORTS	nativeps5		titles/kyty-preset.env
+KYTY_CERT_SETTLE	kyty	certificate settle mode: 2 = settle at every flip (default off)	src/graphics/host_gpu/renderer/drawPrep/certSettle.h
+KYTY_CERT_SETTLE_GUARD	kyty	1 = a certificate settle publishes only after a quiet streak (with KYTY_CERT_SETTLE_MS)	src/graphics/host_gpu/renderer/drawPrep/certSettle.h
+KYTY_CERT_SETTLE_LOG	kyty		src/graphics/host_gpu/renderer/drawPrep/certSettle.h
+KYTY_CERT_SETTLE_MS	kyty	<ms> settle period of KYTY_CERT_SETTLE with the guard	src/graphics/host_gpu/renderer/drawPrep/certSettle.h
+KYTY_CERT_SETTLE_QUIET	kyty		src/graphics/host_gpu/renderer/drawPrep/certSettle.h
+KYTY_CERT_UNCLEAN_DIAG	kyty		src/graphics/host_gpu/renderer/drawPrep/drawPrep.cpp
 KYTY_CFG_CLONE_EXITS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_CFG_CLONE_REGIONS	kyty	1 = the shader structurizer clones small CFG regions instead of a dispatcher loop (codegen; default off)	src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_CFG_TESTS_CONTINUE	kyty		tests/shaderCfgTests.cpp
 KYTY_CJK_FONT	kyty		src/common/systemFonts.cpp
 KYTY_CLAMP_MIP_TO_EXTENT	kyty	default on, `0` off: mip counts above floor(log2(max extent))+1 (illegal in Vulkan/Metal) are clamped on the host image and views; the guest layout of the declared count is kept	src/graphics/host_gpu/renderer/image/mipClamp.h
@@ -982,6 +1005,7 @@ KYTY_CLEAR_TRACE	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_CLIP_GUARD	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_CLOSE_SAVE_TIMEOUT_MS	kyty	ms the close-time pipeline cache save may take on the main thread before the window closes anyway (0 = wait for ever; ASTRO BOT profile 5000)	src/graphics/presentation/window/window.cpp
 KYTY_CMASK_FAST_CLEAR	kyty		src/graphics/host_gpu/renderer/colorRenderTarget.cpp
+KYTY_CMASK_FILL_CLEAR	kyty	1 = a CMASK fill also clears aliased colour targets (default off)	src/graphics/host_gpu/renderer/colorRenderTarget.cpp
 KYTY_CMASK_GPU_REFRESH	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_CMASK_MSAA	kyty		src/graphics/host_gpu/renderer/colorRenderTarget.cpp
 KYTY_CMASK_NATIVE	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
@@ -991,6 +1015,8 @@ KYTY_COMPUTE_META_CLEAR_DISPATCH	kyty		src/graphics/host_gpu/renderer/renderComp
 KYTY_COMPUTE_WAVE64	kyty		src/graphics/presentation/window/vulkanWindow.cpp
 KYTY_CONDEXEC_LOG	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_CONDEXEC_SYNC	kyty		src/graphics/guest_gpu/graphicsRun.cpp
+KYTY_COPY_GUARD	kyty		src/graphics/host_gpu/renderer/copyGuard.cpp
+KYTY_COPY_SLICES	kyty	1 = multi-slice 3D image copies are split into one-slice copies (default off; any value but 0 is on)	src/graphics/host_gpu/renderer/copyGuard.cpp
 KYTY_COPY_VIA_BUFFER_BATCH	kyty		src/graphics/host_gpu/renderer/image/image.cpp
 KYTY_CORPUS_CS	kyty		tests/ShaderRecompilerComputeTests.cpp
 KYTY_CORPUS_DUMP_IR	kyty		tests/ShaderRecompilerComputeTests.cpp
@@ -1066,21 +1092,41 @@ KYTY_CS_BIND_LOG	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_CAPTURE	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_CS_CAPTURE_AFTER_S	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_CS_CAPTURE_DIR	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_CS_DUMP_FULL	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_DUMP_FULL_COUNT	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_DUMP_FULL_EVERY	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_DUMP_FULL_IMAGES	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_DUMP_FULL_SKIP	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_IMAGE_LOG	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_IMAGE_LOG_AFTER	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_IMAGE_LOG_LINES	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_IMAGE_SWAP	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL	kyty	<hash>:<slot>:<words>[/<first>[-<last>]],... fills a listed compute program input image with constant words before its dispatch (cap 16 items; start-up line names refused items)	src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_AFTER_SKIP	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_GATE	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_UNLESS_WRITTEN	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_BY	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_HOLD	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_PAUSE	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_ZERO	kyty	<hash>:<slot>,... clears a listed compute program input before its dispatch (cap 8 items)	src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_KO	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_CS_KO_CYCLE	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_CS_KO_FROM_S	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_CS_MAX_GROUPS	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_PREFILL	kyty	<hash>:<slot>:<mask>[:<value>],... fills listed metadata reads of a compute program before its dispatch	src/graphics/host_gpu/renderer/metaReadState.h
 KYTY_CS_PROBE	kyty		src/graphics/host_gpu/renderer/nanProbe.h
+KYTY_CS_SKIP_FILL	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_SPIN_COUNT	kyty		src/common/threads.cpp
 KYTY_CUDA_EARLY_INIT	kyty		src/main.cpp
 KYTY_CUDA_VA_FLOOR_GB	kyty		src/main.cpp
 KYTY_DCACHE_INV	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_DCC_ALIAS_EXACT	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_DCC_GPU	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_DCC_GPU	nativeps5		titles/kyty-preset.env
 KYTY_DCC_GPU_REFRESH	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_DCC_GPU_REFRESH	nativeps5		titles/kyty-preset.env
 KYTY_DCC_GPU_REFRESH_VERIFY	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
-KYTY_DCC_KNOWN_FILL_ALIASED	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_DCC_KNOWN_FILL_ALIASED	kyty	1 = a DCC known-fill also covers aliased views (default off)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_DEFER_PROTECTS	kyty		src/graphics/host_gpu/pageManager.cpp
 KYTY_DEFER_PROTECTS	nativeps5		titles/kyty-preset.env
 KYTY_DEFER_PROTECTS_COWATCH	kyty		src/graphics/host_gpu/pageManager.cpp
@@ -1105,6 +1151,7 @@ KYTY_DESCRIPTOR_SET_REUSE_AUDIT	kyty		src/graphics/host_gpu/renderer/context.cpp
 KYTY_DEVICE_FAULT_DIAGNOSTICS	kyty		src/graphics/host_gpu/diagnosticCheckpoints.cpp
 KYTY_DEVICE_FAULT_EXT	kyty		src/graphics/presentation/window/vulkanWindow.cpp
 KYTY_DEVICE_FAULT_EXT	nativeps5		titles/kyty-preset.env
+KYTY_DEVLOST_RING	kyty		src/graphics/host_gpu/renderer/flightRecDraw.cpp
 KYTY_DIRECT_IMAGE_COPY	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_DIRECT_IMAGE_COPY_M8	kyty		src/graphics/presentation/window/vulkanWindow.cpp
 KYTY_DIRECT_IMAGE_COPY_SHADER	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
@@ -1114,9 +1161,11 @@ KYTY_DIRTY_IMAGE_QUERY	nativeps5		titles/kyty-preset.env
 KYTY_DISPATCHER_CAP	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_DISPATCHER_TREE	kyty		src/graphics/shader/recompiler/CodegenFingerprint.cpp
 KYTY_DISPATCH_OVERLAP	kyty		src/graphics/host_gpu/renderer/context.cpp
+KYTY_DMA_PREFAULT_EXTENT_KB	kyty	<KiB> first-touch prefault extent of DMA-read tables (default 0 = off)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_DPP_SKIP_INACTIVE	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_DRAW_BINDING_REPEAT_STATS	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_DRAW_BIND_LOG	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
+KYTY_DRAW_DUMP	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_DRAW_PREP	kyty		src/graphics/host_gpu/renderer/drawPrep/drawPrep.cpp
 KYTY_DRAW_PREP_BINDINGS	kyty		src/graphics/host_gpu/renderer/drawPrep/bindingPlan.cpp
 KYTY_DRAW_PREP_BINDINGS	nativeps5		titles/kyty-preset.env
@@ -1178,6 +1227,9 @@ KYTY_DRAW_RUN_WRITES	kyty		src/graphics/host_gpu/renderer/drawPrep/drawRun.cpp
 KYTY_DRAW_RUN_WRITES	nativeps5		titles/kyty-preset.env
 KYTY_DRAW_SEQUENCE_FAST	kyty		src/graphics/host_gpu/renderer/colorRenderTarget.cpp
 KYTY_DRAW_SEQUENCE_VERIFY	kyty		src/graphics/host_gpu/renderer/colorRenderTarget.cpp
+KYTY_DRAW_VERIFY_VSB_DEREF	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
+KYTY_DRAW_VERIFY_VSB_HASHES	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
+KYTY_DRAW_VERIFY_VSB_TRIGGER	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_DRAW_WRITE_SINK	kyty		src/graphics/host_gpu/renderer/context.cpp
 KYTY_DRIVER_CACHE_PERSIST_MAP	kyty	`1` keeps the driver pipeline cache file as a read-only mapping that KosmicKrisp borrows (KK_PIPELINE_CACHE_BORROW) instead of copying it to the heap (v1.5.0, default off; ASTRO BOT EU 01.019 profile sets it)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_DUMP_BC	kyty		src/graphics/presentation/window/swapchain.cpp
@@ -1255,6 +1307,7 @@ KYTY_FLAG_READBACK	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_FLIGHTREC	kyty	flight recorder (v1.1; compiled in, OFF unless set): 1 = light (bounded rings, about 13 MB, dumps only on triggers: GPU watchdog, frame or present stall over 2 s, memory limit, SIGTERM/abort/crash, exit); 2 = verbose (every draw/bind event, exit dump); unset or 0 = off. A dump holds ids, sizes, hashes and timings, no game bytes	src/common/flightRec.cpp
 KYTY_FLIGHTREC_ALLTHREADS	kyty	1 = flight-recorder dumps backtrace every thread and add a 10 s guest-flip-stall dump (only with KYTY_FLIGHTREC; ASTRO BOT profile 1)	src/common/flightRec.cpp
 KYTY_FLIGHTREC_CTL	kyty	path of a control file; when it exists a dump is written and the file removed (polled once per flip)	src/common/flightRec.cpp
+KYTY_FLIGHTREC_DEVLOST	kyty		src/graphics/host_gpu/diagnosticCheckpoints.cpp
 KYTY_FLIGHTREC_DIR	kyty	folder of flight-recorder dumps; nps5 run sets <run dir>/flightrec; default ./flightrec	src/common/flightRec.cpp
 KYTY_FLIGHTREC_DIR	nativeps5	set by nps5 run: the flight recorder writes its dumps into the run folder (only when KYTY_FLIGHTREC=1)	scripts/nps5lib/run.py
 KYTY_FLIGHTREC_EXIT	kyty	0 = no dump at process exit; default 1	src/common/flightRec.cpp
@@ -1357,6 +1410,7 @@ KYTY_HANG_TRACE_OCCLUSION_DRAWS	kyty		src/graphics/host_gpu/renderer/renderDraw.
 KYTY_HANG_TRACE_TIMESTAMP_RINGS	kyty		src/graphics/host_gpu/renderer/eopTimestamps.cpp
 KYTY_HANG_WATCHDOG	kyty		src/common/hangWatchdog.cpp
 KYTY_HANG_WATCHDOG_MS	kyty		src/common/hangWatchdog.cpp
+KYTY_HEAP_KEY_MASK	kyty	1 = runtime image heap keys are masked to the descriptor index bits (with KYTY_BINDLESS)	src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_HELPER_PREWARM	kyty	`1` builds the renderer's own tile/detile, D16 and colour-transform pipelines and the colour32 -> depth copy pipelines (D32, D32S8) at start-up, so a prepare archives them (on in the preset)	src/graphics/host_gpu/renderer/renderContext.cpp
 KYTY_HELPER_PREWARM	nativeps5	`1` builds the renderer's own tile/detile, D16 and colour-transform pipelines and the colour32 -> depth copy pipelines (D32, D32S8) at start-up, so a prepare archives them (on in the preset)	scripts/nps5lib/cache.py
 KYTY_HIDPI	kyty	`0` reverts the HiDPI drawable (frame dumps then have the old size)	src/graphics/presentation/window/window.cpp
@@ -1376,6 +1430,7 @@ KYTY_HOT_PAGE_FRAMES	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_HOT_PAGE_MAX	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_HOT_PAGE_QUIET_FRAMES	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_HTILE_CS_EXPAND	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_HTILE_SLICE_CLEAR	kyty	1 = HTILE clears per array layer instead of the whole image (default off)	src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_IDLE_FLUSH_DRAWS	kyty		src/common/liveSwitch.h
 KYTY_IMAGE_ALIAS_AGE	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_IMAGE_CACHE_POLICY	kyty		src/common/profiler.cpp
@@ -1392,9 +1447,15 @@ KYTY_IMAGE_SUPERSEDES_GPU_DIRTY	kyty		src/graphics/host_gpu/renderer/cache/textu
 KYTY_IMAGE_SYSMEM_FALLBACK	kyty		src/graphics/host_gpu/vma.cpp
 KYTY_IMAGE_TRANSIT_SKIP	kyty		src/graphics/host_gpu/renderer/image/image.cpp
 KYTY_IMAGE_TRANSIT_SKIP_VERIFY	kyty		src/graphics/host_gpu/renderer/image/image.cpp
+KYTY_IMAGE_UNMAPPED_ZERO	kyty	1 = images over just-unmapped guest memory are zero-filled instead of read (default off)	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_IMAGE_WRITEBACK_GUARD	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_IMAGE_WRITEBACK_ON_GPU_WRITE	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_INDIRECT_DRAW_INDEX	kyty		src/graphics/guest_gpu/graphicsRun.cpp
+KYTY_INDIRECT_GPU_ARGS	kyty	1 = GPU-produced indirect dispatch counts stay on the GPU (producer barrier + upload keep; default off)	src/graphics/host_gpu/gpuTouchedPages.h
+KYTY_INDIRECT_GPU_ARGS_LOG	kyty		src/graphics/host_gpu/renderer/indirectGpuArgs.h
+KYTY_INDIRECT_GPU_ARGS_LOG_LIMIT	kyty		src/graphics/host_gpu/renderer/indirectGpuArgs.h
+KYTY_INDIRECT_GPU_ARGS_PRODUCER_BARRIER	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_INDIRECT_GPU_ARGS_UPLOAD_KEEP_TICKS	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_INDIRECT_LOG	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_INDIRECT_VALIDATE	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_INPUT_PROFILE	kyty		src/common/inputProfile.cpp
@@ -1413,7 +1474,13 @@ KYTY_INPUT_PROFILE_VERTICES	kyty		src/common/inputProfile.cpp
 KYTY_INTERP_MODES	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_IR_LINEAR_USES	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_IR_VALIDATE	kyty		src/graphics/shader/recompiler/ir/Program.cpp
+KYTY_KILL_EXITS_SHADERS	kyty	auto | 0 | <hash>,... pixel programs whose discard exits sit in a loop get one exit per kill (auto = every such program)	src/graphics/host_gpu/renderer/pipeline/killExitSplit.h
+KYTY_KILL_EXITS_VERIFY	kyty		src/graphics/host_gpu/renderer/pipeline/killExitSplit.h
+KYTY_KILL_EXITS_VERIFY_LIMITS	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
+KYTY_KILL_EXITS_VERIFY_TRIGGER	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
+KYTY_KILL_EXITS_VERIFY_ULP	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_KK_TAG	kyty		src/graphics/host_gpu/renderer/pipeline/shaders.cpp
+KYTY_KO_CTL	nativeps5		scripts/nps5lib/health.py
 KYTY_LABEL_ADDR_LOG	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_LABEL_COMPLETION_INTERRUPTS	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_LABEL_COMPLETION_NOORDER	kyty		src/graphics/guest_gpu/graphicsRun.cpp
@@ -1441,6 +1508,9 @@ KYTY_LEVEL_RELEASE_GRACE_MS	kyty	KYTY_LEVEL_RELEASE: wait after the level bounda
 KYTY_LEVEL_RELEASE_MIN_PCT	kyty	KYTY_LEVEL_RELEASE: the window opens only above this percent of the memory limit (default 60, 10-98)	src/hybrid/kytyGpuBridge.cpp
 KYTY_LEVEL_RELEASE_WINDOW_MS	kyty	KYTY_LEVEL_RELEASE: window length, ms (default 6000, 500-120000)	src/hybrid/kytyGpuBridge.cpp
 KYTY_LIB	nativeps5		scripts/nps5lib/run.py
+KYTY_LIMITER	kyty		src/common/limiter.cpp
+KYTY_LIMITER_INTERVAL_MS	kyty		src/common/limiter.cpp
+KYTY_LIMITER_LOG	kyty		src/common/limiter.cpp
 KYTY_LIVE_FILE	kyty		src/common/hangWatchdog.cpp
 KYTY_LIVE_SEQ	kyty		src/common/liveSwitch.cpp
 KYTY_LIVE_TEST_COUNT	kyty		tests/LiveSwitchTests.cpp
@@ -1468,6 +1538,7 @@ KYTY_LOD_STATS_GATE	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_LOD_STATS_MODE	kyty	what the game's texture streamer reads back as LOD statistics: `gpu` (preset, real statistics), `zero` (textures decay to low mips), `legacy` (everything at mip 0)	src/graphics/guest_gpu/command_processor/pm4Handlers.cpp
 KYTY_LOD_STATS_MODE	nativeps5	what the game's texture streamer reads back as LOD statistics: `gpu` (preset, real statistics), `zero` (textures decay to low mips), `legacy` (everything at mip 0)	titles/kyty-preset.env
 KYTY_LOD_STATS_PLAIN_VARIANT	kyty		src/graphics/host_gpu/renderer/lodStats.cpp
+KYTY_LOG_CONSOLE	kyty		src/hybrid/kytyGpuBridge.cpp
 KYTY_LOOP_GUARD	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_LOOP_GUARD_SHADERS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_MACOS_MENUBAR	kyty	`1` puts Kyty's menu bar (Quit, Fullscreen, Overlay, MetalFX upscaling and frame generation) in place of the application's main menu; default off. With it on, the MetalFX choices are saved to metalfx_menu.cfg in the settings folder, which is neither read nor written under an nps5 run (NPS5_TITLE_RUN, NPS5_RUN_TAG or NPS5_RUN_CLASS set); KYTY_METALFX and KYTY_METALFX_FG win over the saved choice	src/graphics/presentation/window/macosMenu.cpp
@@ -1512,8 +1583,20 @@ KYTY_METALFX_UE_SKIP	kyty	`1` skips the FSR3 dispatches when MetalFX takes the s
 KYTY_META_CLEAR_LOG	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_META_CLEAR_MEMO	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_META_CLEAR_MEMO	nativeps5		titles/kyty-preset.env
+KYTY_META_DROP_COVERED	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_META_EXPORT_NOT_CLEAR	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_MIP_STATS_BASE_LEVEL	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_MOVIE_LEAN	kyty		src/graphics/host_gpu/renderer/movieLean.cpp
+KYTY_MOVIE_LEAN_DROP	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_ENTER_FLIPS	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_KEEP	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_KEEP_RT	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_SETTLE_BUFFERS	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_SETTLE_MS	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_SETTLE_READS	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_STALE_MS	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_STREAMS	kyty		src/graphics/host_gpu/renderer/movieLean.h
+KYTY_MOVIE_LEAN_TRACE	kyty		src/graphics/host_gpu/renderer/movieLean.h
 KYTY_MOVREL_KNOWN_ZEROS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_MOVREL_RANGE	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_MOVREL_SWITCH	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
@@ -1575,8 +1658,12 @@ KYTY_MSL_XF_LSEL	kyty	emitter transform load_select (mode lsel; list rows only; 
 KYTY_MSL_XF_TABLE	kyty		src/graphics/shader/recompiler/backend/msl/MslXform.cpp
 KYTY_MSL_XF_VGROUP	kyty	emitter transform vs_load_group (mode vgroup; list rows only; v1.2.2)	src/graphics/shader/recompiler/backend/msl/MslXform.cpp
 KYTY_MUTEX_HANDOFF_US	kyty		src/kernel/pthread.cpp
+KYTY_NAN_SCAN_ROWS	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_NAN_SCAN_SLICES	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
+KYTY_NAN_SCAN_VERBOSE	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_NATIVE_FMINMAX	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_NATIVE_FMINMAX	nativeps5		titles/kyty-preset.env
+KYTY_NATIVE_FMINMAX_DENY	nativeps5		scripts/nps5lib/ovguard.py
 KYTY_NATIVE_IMAGE_POOL	kyty		src/graphics/host_gpu/vma.cpp
 KYTY_NATIVE_IMAGE_POOL	nativeps5		titles/kyty-preset.env
 KYTY_NATIVE_IMAGE_POOL_COUNT	kyty		src/graphics/host_gpu/vma.cpp
@@ -1601,6 +1688,8 @@ KYTY_OCCLUSION_STRICT	kyty		src/graphics/host_gpu/renderer/occlusion.cpp
 KYTY_OCCLUSION_SYNC_PROXY	kyty		src/graphics/host_gpu/renderer/occlusion.cpp
 KYTY_OPENXR	kyty		src/graphics/presentation/openxrHeadset.cpp
 KYTY_ORDERED_APPEND	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_PACER	kyty	<fps> frame pacer at the given rate (e.g. 30; default off; live switch)	src/graphics/presentation/videoOut.cpp
+KYTY_PACER_MIN	kyty		src/graphics/presentation/videoOut.cpp
 KYTY_PACE_LOG	kyty		src/common/paceLog.cpp
 KYTY_PAD_RELAY_US	kyty	pad relay interval, default 4000; 1000 made a scripted stick input ineffective	src/hybrid/kytyGpuBridge.cpp
 KYTY_PAD_RELAY_WITH_SCRIPT	kyty	1 = the host also relays the real pad while a scripted pad plays (default 0: relay off; v1.0.3)	src/hybrid/kytyGpuBridge.cpp
@@ -1612,6 +1701,7 @@ KYTY_PENDING_REFRESH_US	kyty		src/graphics/host_gpu/renderer/commandScheduler.cp
 KYTY_PENDING_REFRESH_US	nativeps5		titles/kyty-preset.env
 KYTY_PGO_DUMP_SECONDS	kyty		src/main.cpp
 KYTY_PGO_FILE	kyty		src/main.cpp
+KYTY_PIPELINE_ADOPT	kyty	1 = the start replay hands its built pipelines to the draws instead of destroying them (default off)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_CACHE_PATH	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_CACHE_PATH	nativeps5		scripts/nps5lib/cache.py
 KYTY_PIPELINE_CACHE_SAVE	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
@@ -1668,8 +1758,8 @@ KYTY_PIPELINE_LIST_PREPARE	nativeps5		scripts/nps5lib/cache.py
 KYTY_PIPELINE_LIST_PREPARE_CARD	kyty	0 = a prepare-only start shows no loading card	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_LIST_TWINS	kyty	1 = the list replay also builds each list pipeline in its other mip-statistics form (instrumented <-> plain pixel module) unless the list holds it; default off; ASTRO BOT profile 1	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_MEMO	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-KYTY_PIPELINE_PREFETCH	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
-KYTY_PIPELINE_PREFETCH	nativeps5		titles/kyty-preset.env
+KYTY_PIPELINE_PREFETCH	kyty	0 turns the draw-ahead pipeline prefetch off (the preset sets 1)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
+KYTY_PIPELINE_PREFETCH	nativeps5	0 turns the draw-ahead pipeline prefetch off (the preset sets 1)	titles/kyty-preset.env
 KYTY_PIPELINE_PREFETCH_POOL	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_PREFETCH_PROGRAMS	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_PREFETCH_PROGRAMS	nativeps5		titles/kyty-preset.env
@@ -1684,6 +1774,7 @@ KYTY_PIPELINE_REPLAY_ALL_HOLD_MAX_S	kyty	longest time the launch phase may hold 
 KYTY_PIPELINE_REPLAY_KEYS	kyty	file of pipeline keys: the replay builds only those (prepare tooling)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_SKIP	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_SKIP	nativeps5		titles/kyty-preset.env
+KYTY_PIPELINE_SKIP_PROBE	kyty	1 = a skipped draw probes the replay-built pipelines first (with KYTY_PIPELINE_ADOPT)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_SKIP_RECURRENT	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_PIPELINE_SKIP_THREADS	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_SKIP_THREADS	nativeps5		tests/test_hw.py
@@ -1691,6 +1782,7 @@ KYTY_PIPELINE_SKIP_WAIT_US	kyty		src/graphics/host_gpu/renderer/pipeline/pipelin
 KYTY_PIPELINE_STATS	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PIPELINE_STATS	nativeps5		scripts/nps5lib/cache.py
 KYTY_PIPELINE_TAKE_TIMEOUT_MS	kyty	ms a draw waits for a pipeline the skip builder is still building before it is skipped (0 = wait for ever; ASTRO BOT profile 8000)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
+KYTY_PLAIN	nativeps5		tests/test_pack_standalone_app.py
 KYTY_PRECISE_COND_WAITS	kyty		src/kernel/pthread.cpp
 KYTY_PRECISE_WRITE_RANGES	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_PRECISION_DUMP_DIR	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
@@ -1740,6 +1832,7 @@ KYTY_PROGRESS_TITLE_LOG	kyty		src/graphics/compileProgress.h
 KYTY_PROGRESS_TITLE_LOG	nativeps5		scripts/nps5lib/cache.py
 KYTY_PROTECT_LOCK_SHARED	kyty		src/kernel/memory.cpp
 KYTY_PS_APPEND_LIVE_ELECTION	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_PS_FIELD_BITS	kyty	1 = pixel exports of field-aliased formats keep their bit layout (codegen; default off)	src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_PS_HELPER_ATOMICS_SKIP	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_PS_LIVE_EXEC	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_PS_PER_VERTEX	kyty	how pixel shaders read raw vertices of custom-interpolation parameters without per-vertex fragment inputs: `unpack` (canonical; vertex shader exports the unpacked fields), `gs` (generated geometry stage; correct, too much memory), `0` (interpolated packed bits = black triangles)	src/graphics/shader/recompiler/CodegenOptions.cpp
@@ -1751,6 +1844,7 @@ KYTY_PUSH_SHADOW_FRESH_SKIP	nativeps5		titles/kyty-preset.env
 KYTY_RAM_SMALL_UPLOAD_RING	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_RAM_SMALL_UPLOAD_RING	nativeps5		titles/kyty-preset.env
 KYTY_RAM_STATS	kyty		src/common/ramStats.h
+KYTY_RATIO	nativeps5		tests/test_pack_standalone_app.py
 KYTY_READBACK_EAGER	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_READBACK_EAGER_FLUSHES	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_READBACK_EAGER_FRAME_BUDGET	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
@@ -1797,6 +1891,7 @@ KYTY_RESOURCE_MATERIALIZATION	kyty		src/common/profiler.cpp
 KYTY_RESOURCE_MATERIALIZATION	nativeps5		titles/kyty-preset.env
 KYTY_RESOURCE_REUSE	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_RESOURCE_REUSE	nativeps5		titles/kyty-preset.env
+KYTY_RESTART_SCAN_STATS	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_RES_AUDIT	kyty	1|2 log images and dispatch grids still sized for 1080p at a forced internal size (diagnostic)	src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_RES_AUDIT_BASE	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
 KYTY_RES_AUDIT_DUMP_W	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
@@ -1830,7 +1925,9 @@ KYTY_RT_SOFTWARE	kyty		src/common/u59Preset.cpp
 KYTY_RT_SOFTWARE	nativeps5		titles/kyty-preset.env
 KYTY_RT_STUB	kyty		src/common/u59Preset.cpp
 KYTY_RT_TYPE6	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_RUNTIME_IMAGES	kyty	1 = compute kernels that read their T# through a 64-bit pointer heap at a runtime key run (with KYTY_BINDLESS)	src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_SAMPLER_MEMO	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_SAMPLER_PHI	kyty	1 = programs that build sampler dwords through phi nodes translate (codegen; default off)	src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_SAMPLER_REDUCTION	kyty		src/graphics/host_gpu/renderer/cache/samplerCache.cpp
 KYTY_SAMPLE_LOD_CLAMP	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_SAMPLE_OFFSETS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
@@ -1856,6 +1953,10 @@ KYTY_SCENE_KEYS_SCRIPT	kyty	automated checks only (default off, needs KYTY_SCENE
 KYTY_SCENE_SKIP_FILE	kyty	path of the table of presets and scene-gated draw-skip program pairs (default off); written by `nps5 run --scenery-keys on`	src/graphics/host_gpu/renderer/sceneSkip.cpp
 KYTY_SCENE_STATE_FILE	kyty	path Kyty writes (atomically) on every scenery key press for the launcher's watcher (seq, preset, keep percent per category)	src/graphics/host_gpu/renderer/sceneSkip.cpp
 KYTY_SERVICE_PRIORITY	kyty		src/common/threads.cpp
+KYTY_SETTLE_WINDOW_AGE	kyty		src/graphics/host_gpu/renderer/cache/settleBufferBytes.h
+KYTY_SETTLE_WINDOW_KB	kyty		src/graphics/host_gpu/renderer/cache/settleBufferBytes.h
+KYTY_SETTLE_WINDOW_PAGES	kyty		src/graphics/host_gpu/renderer/cache/settleBufferBytes.h
+KYTY_SETTLE_WINDOW_QUIET	kyty		src/graphics/host_gpu/renderer/cache/settleBufferBytes.h
 KYTY_SET_REUSE_FRESH	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_SHADER_COUNT_LOG	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_SHADER_FLOAT_CONTROLS	kyty		src/graphics/presentation/window/vulkanWindow.cpp
@@ -1923,16 +2024,20 @@ KYTY_STAGE_PREP_PARALLEL	kyty		src/graphics/host_gpu/renderer/pipeline/stagePrep
 KYTY_STAGE_PREP_SPIN_US	kyty		src/graphics/host_gpu/renderer/pipeline/stagePrepWorker.cpp
 KYTY_STAGE_PREP_VERIFY	kyty		src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_START_INSTANCE_SGPR	kyty		src/graphics/guest_gpu/command_processor/pm4Handlers.cpp
+KYTY_STENCIL_RECORD_TO_TARGET	kyty	1 = a colour target on a stencil association record dissolves the association (default off)	src/graphics/host_gpu/renderer/cache/stencilRecordTarget.h
 KYTY_STENCIL_TARGETS_APART	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_STENCIL_TARGETS_APART	nativeps5		titles/kyty-preset.env
+KYTY_STENCIL_WRITE_PARTIAL	kyty	1 = partial GPU writes into a D32S8 stencil plane re-upload only the written rows (default off)	src/graphics/host_gpu/renderer/cache/stencilWritePartial.h
 KYTY_STORAGE_RANGE_CAP	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_STORE_COMPLETION_FENCE	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_STREAM_COPY_AUDIT	kyty		src/graphics/host_gpu/renderer/cache/streamCopyAudit.cpp
 KYTY_STREAM_COPY_DEFER	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_STREAM_COPY_DEFER	nativeps5		titles/kyty-preset.env
 KYTY_STREAM_COPY_PROBE	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_STREAM_DIRECT_READ	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_STREAM_RING_HOST	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_STUB_ABI	ps5recomp		tests/kyty_seam/kyty_stub.c
+KYTY_STUB_API18	ps5recomp		tests/kyty_seam/kyty_stub.c
 KYTY_STUB_MISSING	ps5recomp		tests/kyty_seam/kyty_stub.c
 KYTY_STUB_NO_NID_ENTRY	ps5recomp		tests/kyty_seam/kyty_stub.c
 KYTY_STUB_POINTERS	ps5recomp		tests/kyty_seam/kyty_stub.c
@@ -1956,6 +2061,7 @@ KYTY_TEST_SKIP_BUILD_STALL_MS	kyty	test only (default off): the first skip build
 KYTY_TEST_SKIP_SPIRV_TEXT	kyty		tests/ShaderRecompilerComputeTests.cpp
 KYTY_TEST_VULKAN_VALIDATION	kyty		tests/ShaderRecompilerComputeTests.cpp
 KYTY_TEST_VULKAN_VALIDATION_IGNORE	kyty		tests/ShaderRecompilerComputeTests.cpp
+KYTY_TEXCACHE_OVERLAP_RESOLVE	kyty	1 = equal-address overlap of two declared mip counts keeps separate layouts (default off)	src/graphics/host_gpu/renderer/cache/overlapResolve.h
 KYTY_TEXEL_IMAGE_LOOKUP	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_TEXEL_IMAGE_LOOKUP_STATS	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
 KYTY_TEXEL_SYNC_SKIP	kyty		src/graphics/host_gpu/renderer/cache/textureCache.cpp
@@ -2018,7 +2124,13 @@ KYTY_UNIFORM_BUFFERS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_UNIFORM_BUFFERS	nativeps5		titles/kyty-preset.env
 KYTY_UNIFORM_LANE_READS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_UNITY_WARMUP_NOSKIP	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
+KYTY_UNMAP_DRAIN_SKIP	kyty	1 = guest unmap events do not drain the GPU (default off)	src/graphics/host_gpu/renderer/renderContext.cpp
+KYTY_UNMAP_GPU_FIRST	kyty		src/graphics/host_gpu/renderer/cache/unmapDrainDecision.h
+KYTY_UNMAP_HOST_READBACK	kyty	<mode> unmap of GPU-dirty ranges without a full drain (3 = ranges out of the hosted registry; default 0)	src/graphics/host_gpu/renderer/renderContext.cpp
 KYTY_UNMAP_HOT_DROP	kyty	1 = a guest unmap returns the range's hot pages to normal tracking (no later settle reads an unmapped page); default off	src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_UNMAP_JOIN	kyty		src/graphics/host_gpu/renderer/cache/unmapDrainDecision.h
+KYTY_UNMAP_REASON_STATS	kyty		src/graphics/host_gpu/renderer/renderContext.cpp
+KYTY_UNMAP_SAFE_READS	kyty	1 = no reads of unreadable guest views in upload copies (default off)	src/graphics/host_gpu/renderer/cache/unmapDrainDecision.h
 KYTY_UNMAP_STATS	kyty		src/graphics/host_gpu/renderer/renderContext.cpp
 KYTY_UPGRADE_FLUSH_HELD	kyty	1 (default) = after a cache upgrade the launch hold is released only after the replay-completion save (KK archive flush, driver cache, cache stamp) is written, so no frame (and no MetalFX compile) runs during the serialize; 0 = release first (old order)	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_UPLOAD_BATCH	kyty		src/graphics/host_gpu/renderer/context.cpp
@@ -2043,6 +2155,7 @@ KYTY_VERTEX_FAILURE_DUMP	kyty		src/graphics/shader/shader.cpp
 KYTY_VMA_BLOCK_MB	kyty	`<n>` (8..1024): VMA block size for large heaps (each block is one Metal heap committed whole); default 0 = VMA 256 MiB; experimental	src/graphics/host_gpu/vma.cpp
 KYTY_VMA_BUDGET_CACHE_MS	kyty		src/graphics/host_gpu/vma.cpp
 KYTY_VOLATILE_LOADS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_VPAD_RECORD	nativeps5		tools/pack_standalone_app.py
 KYTY_VRAM_BUDGET_MB	kyty	GPU memory budget of the back end; canonical 6144 on a 24 GB Mac	src/graphics/host_gpu/vma.cpp
 KYTY_VRAM_BUDGET_MB	nativeps5		tests/test_hw.py
 KYTY_VRAM_GC_BUDGET	kyty		src/graphics/host_gpu/vramBudget.cpp
@@ -2062,6 +2175,9 @@ KYTY_VULKAN_SYNC_VALIDATION	kyty		src/graphics/presentation/window/vulkanWindow.
 KYTY_VULKAN_VALIDATION_LOG	kyty		src/graphics/presentation/window/vulkanWindow.cpp
 KYTY_VULKAN_VALIDATION_MODE	kyty		src/graphics/presentation/window/vulkanWindow.cpp
 KYTY_WATCH_CONSUMER	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_WATCH_CS_IMAGE	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_WATCH_CS_IMAGE_AFTER	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_WATCH_WRITERS_DUMP	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_WAVE32_CLUSTERS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_WAVE64_WARPS	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_WAVE64_WARPS_ALLOW	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
@@ -2072,6 +2188,10 @@ KYTY_WINDOW_FULLSCREEN	kyty		src/hybrid/kytyGpuBridge.cpp
 KYTY_WINDOW_STEPPED	kyty		src/hybrid/kytyGpuBridge.cpp
 KYTY_WRITE_DATA_GPU	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_WRITE_FAULT_WINDOW_KB	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
+KYTY_WRITE_RANGE_GATHER	kyty	1 = write-range gather for the scatter compute programs in KYTY_WRITE_RANGE_GATHER_SHADERS (default off)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_WRITE_RANGE_GATHER_EXACT_TAIL	kyty	1 = the gather knows a binding's last whole dword (with KYTY_WRITE_RANGE_GATHER)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_WRITE_RANGE_GATHER_GPU_READS	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_WRITE_RANGE_GATHER_SHADERS	kyty	<hash>,... compute programs the write-range gather applies to	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_WRITE_RANGE_LOG	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_WRITE_RANGE_STATS	kyty		src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_WRITTEN_SYNC_SKIP	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
@@ -2088,19 +2208,25 @@ MESA_KK_EXPERIMENTAL	kosmickrisp		vulkan/kk_debug.c
 MESA_KK_GPU_CAPTURE	kosmickrisp		vulkan/kk_physical_device.c
 MESA_KK_GPU_CAPTURE_DIRECTORY	kosmickrisp		vulkan/kk_physical_device.c
 MESA_KK_GPU_CAPTURE_IMMEDIATELY	kosmickrisp		vulkan/kk_physical_device.c
-NPS5_ACM_CONTEXT_OK	ps5recomp		pkg/runtime/modules/libSceNpOnlineStubs/nps5_online_stubs.c
+NPS5_ACM_CONTEXT_OK	ps5recomp	1 = sceAcm context calls succeed (a title whose audio engine stops on BAD_CONTEXT)	pkg/runtime/modules/libSceNpOnlineStubs/nps5_online_stubs.c
 NPS5_ADDR_BASE	ps5recomp		pkg/guestmem/manifest.go
 NPS5_ADDR_IDENTITY	ps5recomp		pkg/guestmem/guestmem_test.go
 NPS5_AGC_WRITE_WATCH	anyps5		core/libs/prx/libSceAgcDriver/Execution/src/GuestMemory.cpp
 NPS5_AGC_WRITE_WATCH	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
+NPS5_AJM5_STRICT	ps5recomp	1 = sceAjmBatchJobDecode writes the full 24-byte PS5 sideband and decodes every ATRAC9 frame (default off)	pkg/runtime/modules/libSceAjm/ps4_ajm.c
+NPS5_AJM_INIT_ANY_RESERVED	ps5recomp	1 = sceAjmInitialize accepts a nonzero first argument (default off)	pkg/runtime/modules/libSceAjm/ps4_ajm.c
+NPS5_AJM_OPUS	ps5recomp	1 = AJM codec 24 (Opus) decodes through libopus, loaded only when on (default off)	pkg/runtime/modules/libSceAjm/ps4_ajm_opus.inc.h
 NPS5_ALLOW_GPU_PROFILE	anyps5	`1` lets run-title.sh accept GPU timestamp profiling switches for at most 40 s; kernel-panic history, do not use (docs/reference/machine-safety.md)	core/libs/prx/libSceAgcDriver/Execution/src/SelfGuard.cpp
 NPS5_ALLOW_GPU_PROFILE	nativeps5	`1` lets run-title.sh accept GPU timestamp profiling switches for at most 40 s; kernel-panic history, do not use (docs/reference/machine-safety.md)	scripts/nps5lib/run.py
+NPS5_ALLOW_MISSING_HOST_LIBS	nativeps5		scripts/nps5lib/run.py
+NPS5_AMPR_KYTY_DISCARD	ps5recomp		pkg/runtime/modules/libSceAmpr/nps5_ampr.c
 NPS5_ANYPS5_BUILD	nativeps5		scripts/build.sh
 NPS5_ANYPS5_BUILD	ps5recomp		cmd/gpuscan/main.go
 NPS5_ANYPS5_DIR	nativeps5		nps5.conf.example
 NPS5_ANYPS5_HLE_H	ps5recomp		pkg/thunkgen/gen/main.go
 NPS5_ANYPS5_OWN_CLOCK	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
 NPS5_ANYPS5_TRACE	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
+NPS5_AO2_TRACE	ps5recomp		pkg/runtime/modules/libSceAudioOut/nps5_audioout2.c
 NPS5_API_TOKEN	nativeps5		tests/test_bugreport.py
 NPS5_APP0_DIR	nativeps5	the title's dump folder (read-only), mounted as /app0	scripts/nps5lib/run.py
 NPS5_APP0_DIR	ps5recomp	the title's dump folder (read-only), mounted as /app0	pkg/cli/cli.go
@@ -2137,6 +2263,8 @@ NPS5_BUILD_QOS	nativeps5	utility, background or maintenance: run the metallib co
 NPS5_CACHE_COMPRESS	nativeps5	`0` stops `nps5 cache prepare` from APFS-compressing the finished cache folder, `1` forces on; unset: asks on a terminal (default yes), no question without one (default ON since 2026-11-28)	scripts/nps5lib/cachezip.py
 NPS5_CACHE_COMPRESS_MIN_AGE	nativeps5		scripts/nps5lib/cachezip.py
 NPS5_CACHE_DIR	nativeps5		scripts/nps5lib/run.py
+NPS5_CACHE_EXPORT_BASE	nativeps5		scripts/nps5lib/cache.py
+NPS5_CACHE_IDENTITY_ALIASES	nativeps5		scripts/nps5lib/cache.py
 NPS5_CACHE_STABLE_DIR	nativeps5	1 = the cache dir is named by title, GPU and hardware class only (no stack key; a missing dir is an APFS clone of the newest older sibling, STACK.txt records the stack), 0 = off; unset = the profile's row	scripts/nps5lib/cache.py
 NPS5_CALL_IC	ps5recomp		pkg/runtime/core/nps5_shadow.c
 NPS5_CHEAT_JUMP_REPEAT_MS	ps5recomp	cheat turbo: while the infinite-jump cheat is on, a held Cross is pulsed every N ms (default 220, 100..2000) so holding it keeps climbing	pkg/runtime/modules/libSceAnyPS5/nps5_cheatturbo_logic.h
@@ -2148,13 +2276,15 @@ NPS5_COMPILE_THREADS	kyty	number of compile workers (prepare, launch phase, meta
 NPS5_COMPILE_THREADS	nativeps5	number of compile workers (prepare, launch phase, metallib build); default logical cores - 4, at least 2	scripts/nps5lib/cache.py
 NPS5_CONF	nativeps5		scripts/nps5-env.sh
 NPS5_CRASH_MEM	ps5recomp		pkg/runtime/core/nps5_diag.c
-NPS5_CRASH_REGDUMP	ps5recomp		pkg/runtime/core/recomp_runtime.c
+NPS5_CRASH_REGDUMP	ps5recomp	1 = register dump on a guest crash	pkg/runtime/core/recomp_runtime.c
 NPS5_DATA_STATE_DIR	nativeps5		scripts/nps5lib/data.py
 NPS5_DEV	nativeps5		scripts/nps5lib/metal.py
 NPS5_DIAG_FULL_PATHS	ps5recomp		pkg/runtime/core/nps5_diag.c
 NPS5_DIAG_THREAD_ALTSTACK	ps5recomp		pkg/runtime/kernel/threading/ps4_threading.c
 NPS5_DIFF_CONTROL	anyps5		core/libs/prx/libSceAgcDriver/tests/execution/F32ExtendedFlushDifferential.cpp
 NPS5_DIFF_REPORT_ONLY	anyps5		core/libs/prx/libSceAgcDriver/tests/execution/F32ExtendedFlushDifferential.cpp
+NPS5_DMEM_FASTMAP	ps5recomp	1 = the guest VM and direct-mapping lists are indexed (default off)	pkg/runtime/memtests_darwin_test.go
+NPS5_DMEM_FASTMAP_SNAP_MS	ps5recomp		pkg/runtime/core/nps5_vm.c
 NPS5_DUMPS_DIR	nativeps5	folder that holds your own game dumps, outside every checkout, read-only	nps5.conf.example
 NPS5_DUMP_DIR	nativeps5		tests/test_bugreport.py
 NPS5_DUMP_MAP	ps5recomp		pkg/runtime/core/recomp_runtime.c
@@ -2184,7 +2314,11 @@ NPS5_FUNC_HOLD_LOAD	nativeps5		scripts/nps5-env.sh
 NPS5_GAMEPACK	ps5recomp	path of scripts/gamepack.py for the `nps5 build` compress question (default: found next to the recomp checkout)	pkg/pack/gamezip.go
 NPS5_GAMES_DIR	nativeps5		games/game.py
 NPS5_GAMES_FIRST	nativeps5		games/game.py
+NPS5_GAMETIME_PROBE	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
 NPS5_GAME_COMPRESS	nativeps5	`1`/`0`: the answer to "compress the game files?" (`nps5 build` packs without asking / records no); makes the shader-cache question default to yes/no	scripts/nps5lib/cachezip.py
+NPS5_GAME_INTENT	nativeps5		tests/test_run.py
+NPS5_GATE_GPU	nativeps5		scripts/nps5lib/shadergate.py
+NPS5_GATE_ROUTE	nativeps5		scripts/nps5lib/shadergate.py
 NPS5_GPU	nativeps5	`kyty` selects the Kyty GPU back end dylib instead of the AnyPS5 AGC driver	scripts/nps5lib/run.py
 NPS5_GPU	ps5recomp	`kyty` selects the Kyty GPU back end dylib instead of the AnyPS5 AGC driver	pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
 NPS5_GPU_ARCH	nativeps5		scripts/nps5lib/metal.py
@@ -2196,9 +2330,19 @@ NPS5_GUARD_HOLD_LOAD	nativeps5		host/machine_guard.sh
 NPS5_GUARD_HOLD_SWAP_MB	nativeps5		host/machine_guard.sh
 NPS5_GUARD_RUN_CAP_MB	nativeps5		host/machine_guard.sh
 NPS5_GUARD_SWAP_MB	nativeps5		host/machine_guard.sh
+NPS5_GUEST_ARGS	ps5recomp	words appended to the guest argv (a title's own command-line options)	pkg/runtime/core/recomp_runtime.c
 NPS5_GUEST_QOS	ps5recomp		pkg/runtime/kernel/threading/ps4_threading.c
 NPS5_HAPTICS	ps5recomp	0 = controller haptics off	pkg/runtime/modules/libSceAudioOut/nps5_haptics.c
 NPS5_HAPTICS_LOG	ps5recomp	1 = [haptics] line once per second	pkg/runtime/modules/libSceAudioOut/nps5_haptics.c
+NPS5_HEALTH	nativeps5		scripts/nps5lib/health.py
+NPS5_HEALTH_ALLOW_SHARED	nativeps5		scripts/nps5lib/health.py
+NPS5_HEALTH_DIR	nativeps5		scripts/nps5lib/health.py
+NPS5_HEALTH_GATE	nativeps5		scripts/nps5lib/health.py
+NPS5_HEALTH_RECORD	nativeps5		scripts/nps5lib/health.py
+NPS5_HEALTH_RO_MODE	nativeps5		scripts/nps5lib/health.py
+NPS5_HEALTH_RO_WORDS	nativeps5		scripts/nps5lib/health.py
+NPS5_HEALTH_SHARED_ARMS	nativeps5		scripts/nps5lib/health.py
+NPS5_HLE2612	ps5recomp	1 = the 12-26 HLE ports answer as ported instead of the unbound 0 of NPS5_UNRESOLVED_RET0 titles	pkg/runtime/modules/libSceAjm/ps4_ajm.c
 NPS5_HOME	ps5recomp		pkg/pack/library.go
 NPS5_HW	nativeps5		nps5.conf.example
 NPS5_HW_CACHE_KEY	nativeps5		scripts/nps5-env.sh
@@ -2242,9 +2386,13 @@ NPS5_KYTY_GPU_LIB	ps5recomp	path of kyty_gpu.dylib when NPS5_GPU=kyty	pkg/runtim
 NPS5_KYTY_LAZY_START	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
 NPS5_KYTY_NO_DRIVER_DMEM	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
 NPS5_KYTY_NO_SHUTDOWN	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
+NPS5_KYTY_OPTIN_ROUTES	ps5recomp	1 = the four opt-in Kyty routes are bound (needs a Kyty with seam rows 142-145)	pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
 NPS5_KYTY_PROGRESS_VERDICT	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
+NPS5_KYTY_RANGES_FAST	ps5recomp	1 = the Kyty seam range table uses binary search and block cuts (default off)	pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
+NPS5_KYTY_SRC	nativeps5		tests/test_scenery_chain.py
 NPS5_KYTY_STATS	ps5recomp	`=<seconds>` logs fault counts and time in the fault handler per interval	pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
 NPS5_KYTY_TRACE	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
+NPS5_KYTY_WATCH_REPAIR	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_kyty.c
 NPS5_LAUNCH_ENV_FILE	ps5recomp	nps5 build: a file of KEY=VALUE lines (the environment nps5 run composes for the title) that goes into the .app's launch.env; an absolute path of the build machine in it fails the build	pkg/pack/build.go
 NPS5_LAZY_DISPATCH	ps5recomp		pkg/runtime/core/recomp_runtime.c
 NPS5_LEAN	ps5recomp		pkg/cli/stamp.go
@@ -2254,20 +2402,28 @@ NPS5_LEVELFIX	nativeps5	`1` (default) | `0`: profile `levelfix` rows (level-file
 NPS5_LEVELFIX_CACHE_DIR	ps5recomp	folder for the read-time level fix's patched copy (never the game folder, never the per-title save area); default `<folder of KYTY_PROGRAM_CACHE_PATH>/levelfix`, else `$PS4RECOMP_CACHE_DIR/levelfix`	pkg/runtime/kernel/vfs/nps5_levelfix.h
 NPS5_LIBCACHE_STORE_ONLY	nativeps5	1 = kk-libcache-build.sh builds the collected texts straight into NPS5_METALLIB_STORE and leaves <dir>/lib alone	scripts/kk-libcache-build.sh
 NPS5_LIBKERNEL_HLE_H	ps5recomp		pkg/thunkgen/thunkgen_test.go
+NPS5_LIBOPUS	ps5recomp		pkg/runtime/modules/libSceAjm/ps4_ajm_opus.inc.h
+NPS5_LIBVPX	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_vp9host.c
+NPS5_LIST_REBIND_SHIP	nativeps5		scripts/nps5lib/kyrebind.py
+NPS5_LOADED_CHECK	nativeps5		scripts/nps5lib/run.py
 NPS5_LOG	ps5recomp		pkg/diag/diag_test.go
 NPS5_LOG_RATE	ps5recomp	first,every: thin repeated periodic log lines (default off)	pkg/runtime/modules/libSceAnyPS5/nps5_log.h
 NPS5_LONG	nativeps5		tests/test_evidence_ab_report.py
 NPS5_LOWERING_ID	ps5recomp		pkg/emitter/lowering.go
 NPS5_MESH_ROWS	nativeps5		scripts/nps5lib/metal.py
 NPS5_METALLIB_STORE	nativeps5	content-addressed store of built Metal libraries; cache prepare sets <cache root>.metallib-store; empty = off	scripts/kk-libcache-build.sh
+NPS5_METAL_AUTOGEN	nativeps5		scripts/nps5lib/cache.py
 NPS5_METAL_CANON	nativeps5	default ON (v1.2.2): pass KK_MSL_CANON_KEY=1 in prepare and at launch so the shipped Metal shaders match on any macOS / GPU (the lists' keys are canonical: macOS 26 / GPU family 9); 0 = off	scripts/nps5lib/metal.py
 NPS5_METAL_CLASS	nativeps5	override the GPU class of the Metal lists (needs NPS5_DEV=1)	scripts/nps5lib/metal.py
+NPS5_METAL_REFRESH	nativeps5		scripts/nps5lib/cache.py
 NPS5_METAL_SHADERS	nativeps5	0 = do not generate or use our Metal compute kernels (v1.1, games/<id>/metal-shaders.tsv); default on	scripts/nps5lib/metal.py
 NPS5_MISS	ps5recomp		pkg/runtime/core/nps5_tier1.c
 NPS5_MKDIR	ps5recomp		pkg/pack/assets/launcher.c
+NPS5_MOVIE_STATE	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_vp9host.c
 NPS5_MSL_TOOL	nativeps5	kyty_msl_dump used by the Metal shader generation (default <NPS5_KYTY_DIR>/build-arm64/kyty_msl_dump)	scripts/nps5lib/metal.py
 NPS5_NET_SOCKOPT_MAP	ps5recomp		pkg/runtime/modules/libSceNet/ps4_net.c
 NPS5_NO_BUNDLE	ps5recomp		pkg/cli/diag_hook.go
+NPS5_NO_EARLY_STOP	nativeps5		scripts/nps5lib/profdrift.py
 NPS5_NO_HLE_COUNT	ps5recomp		pkg/runtime/core/nps5_diag.c
 NPS5_NO_LEVEL_ALIAS	ps5recomp		pkg/runtime/kernel/vfs/ps4_vfs.c
 NPS5_NO_LEVEL_LOG	ps5recomp		pkg/runtime/kernel/vfs/ps4_vfs.c
@@ -2345,11 +2501,13 @@ NPS5_PREPARE_FAST	nativeps5	1 = every NPS5_PREPARE_* prepfast switch below on	sc
 NPS5_PREPARE_FEED_STORE	nativeps5	1 = during cache prepare pass 1, build the collected shader texts into the metallib store in the background (default off until a box A/B)	scripts/nps5lib/cache.py
 NPS5_PREPARE_FEED_STORE_JOBS	nativeps5	compiler jobs of the pass-1 store builds of NPS5_PREPARE_FEED_STORE (default 2)	scripts/nps5lib/cache.py
 NPS5_PREPARE_FEED_STORE_S	nativeps5	seconds between the pass-1 store builds of NPS5_PREPARE_FEED_STORE (default 60)	scripts/nps5lib/cache.py
+NPS5_PREPARE_FINAL_PASS	nativeps5		scripts/nps5lib/cache.py
 NPS5_PREPARE_FLUSH_SYNC	nativeps5	prepfast S1: 1 = a prepare pass ends when KosmicKrisp has written its archive, not after a fixed 13 s sleep	scripts/nps5lib/cache.py
 NPS5_PREPARE_INCREMENTAL	nativeps5	prepfast S4: 1 = the pipeline list is not part of the cache key; a changed list re-prepares the same dir and builds only what is new	scripts/nps5lib/cache.py
 NPS5_PREPARE_KEEP_PASS1	nativeps5	0 = cache prepare always runs a fresh second pass; default: pass 2 is skipped when pass 1 loaded every shader from stored metallibs and there is nothing new to generate	scripts/nps5lib/cache.py
 NPS5_PREPARE_PREFAULT	nativeps5	prepfast S5: 1 = runs on a prepared cache pre-fault the archive segments (KK_PIPELINE_ARCHIVE_PREFAULT)	scripts/nps5lib/cache.py
 NPS5_PREPARE_RESUME	nativeps5	0 = cache prepare always starts clean; default: an interrupted prepare (prepare.state, same list + codegen fingerprint) is continued on the kept dir	scripts/nps5lib/prepstate.py
+NPS5_PREPARE_SAVE_JOURNALS	nativeps5		scripts/nps5lib/cache.py
 NPS5_PREPARE_STABLE_KEYS	nativeps5	prepfast S3: 1 = archive stamp, library key and cache key follow kosmickrisp/ARCHIVE_EPOCH, not the KosmicKrisp commit	scripts/nps5lib/cache.py
 NPS5_PROFILES	ps5recomp		pkg/pack/profile.go
 NPS5_PRX_ENTRY_ARGS	ps5recomp		pkg/runtime/modules/libkernel/ps4_sysmodule.c
@@ -2384,8 +2542,15 @@ NPS5_RUN_REASON	nativeps5	free text; required by scripts/run-title.sh for a run 
 NPS5_RUN_SHADER_CACHE	nativeps5	0 = `nps5 run` does not point at the stack's prepared shader cache	scripts/nps5lib/run.py
 NPS5_RUN_TAG	anyps5	name of the run's output folder under NPS5_SCRATCH/runs/<title id>/	core/libs/prx/libSceVideoOut/include/DisplayWindow.hpp
 NPS5_RUN_TAG	nativeps5	name of the run's output folder under NPS5_SCRATCH/runs/<title id>/	scripts/nps5lib/run.py
+NPS5_RY_FOG_DEFINES	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
+NPS5_RY_FOG_INJECT	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
+NPS5_RY_FOG_INJECT_LOG	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
+NPS5_RY_VP9_HOST	ps5recomp	vt = a title's VP9 decoder interface runs on the VideoToolbox host decoder; 1 = host libvpx (default: the guest decoder)	pkg/emitter/vp9host_table_test.go
+NPS5_RY_VP9_OWNFB	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_vp9host.c
+NPS5_RY_VP9_STATS	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_vp9host.c
+NPS5_RY_VP9_THREADS	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_vp9host.c
 NPS5_SAVEDATA_DIR	ps5recomp		pkg/runtime/modules/libSceSaveData/ps4_savedata.c
-NPS5_SAVEDATA_PREPARE_RW	ps5recomp		pkg/runtime/modules/libSceSaveData/ps4_savedata.c
+NPS5_SAVEDATA_PREPARE_RW	ps5recomp	1 = sceSaveDataPrepare opens the mounted save for writing	pkg/runtime/modules/libSceSaveData/ps4_savedata.c
 NPS5_SAVEDATA_TRACE	ps5recomp		pkg/runtime/modules/libSceSaveData/ps4_savedata.c
 NPS5_SCENERY	nativeps5	`full` (default) | `reduced` | `minimal` | `balanced` | `performance` | `custom:<cat>[+<cat>...]`: the player's scenery setting, read by `nps5 run` (same as --scenery); thins level objects the profile has rows for through an overlay folder	scripts/nps5lib/run.py
 NPS5_SCENERY_EXTRA	nativeps5	local file (or a `:` list of files, read in order) of extra `scenery` / `sceneryset` / `drawskip` rows (same grammar as the profile; levels nobody has validated yet)	scripts/nps5lib/run.py
@@ -2406,11 +2571,13 @@ NPS5_SHADER_PREPARE	ps5recomp	`all` or `scene`: overrides the player's shader pr
 NPS5_SHADOW_ENTRIES	ps5recomp		pkg/runtime/core/nps5_shadow.c
 NPS5_SHADOW_FAULT_FAST	ps5recomp		pkg/runtime/core/nps5_shadow.c
 NPS5_SHADOW_STATS	ps5recomp		pkg/runtime/core/nps5_shadow.c
+NPS5_SPVDUMP_TOOL	nativeps5		scripts/harvest_ue5.sh
 NPS5_STACK_KK	nativeps5		scripts/nps5lib/cache.py
 NPS5_STACK_KYTY	nativeps5		scripts/nps5lib/cache.py
 NPS5_STACK_RECOMP	nativeps5		scripts/nps5lib/cache.py
 NPS5_SUPPORT_DIR	ps5recomp		pkg/pack/assets/launcher.c
 NPS5_SYSMODULE_ISLOADED_SCE	ps5recomp		pkg/runtime/modules/libkernel/ps4_sysmodule.c
+NPS5_TEST_APE_LEVEL	nativeps5		tests/test_scenery.py
 NPS5_TEST_B	ps5recomp		pkg/emitter/patchchoice_test.go
 NPS5_TEST_FAST_LIGHTING	ps5recomp		pkg/emitter/patchpoints_test.go
 NPS5_TEST_HELLO_ELF	ps5recomp		pkg/disasm/hello_elf_ext_test.go
@@ -2423,6 +2590,7 @@ NPS5_TEST_UPSCALING	ps5recomp		pkg/emitter/patchchoice_test.go
 NPS5_TEST_VERBOSE	nativeps5		tests/test_data.py
 NPS5_TEST_XS	nativeps5		tests/test_patch.py
 NPS5_TEXNAME_GUARD	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_physsub.c
+NPS5_TICK_MAXDT	ps5recomp	<slot>,<vtable>,<off>,<ticks>[,<mode_off>:<val>][,<hz>] raises a fixed-step tick scheduler's frame clamp to ticks/hz after its vtable (and mode) match (default off)	pkg/runtime/modules/libSceAnyPS5/nps5_anyps5.c
 NPS5_TIER1_CACHE	ps5recomp		pkg/runtime/core/nps5_tier1.c
 NPS5_TIER1_CACHE_MB	ps5recomp		pkg/runtime/core/nps5_tier1.c
 NPS5_TIER1_MAX_CONCURRENT	ps5recomp		pkg/runtime/core/nps5_tier1.c
@@ -2462,7 +2630,7 @@ NPS5_UECVAR_SET_FOR	ps5recomp		pkg/runtime/core/nps5_uecvar.c
 NPS5_UEMALLOC_POISON	ps5recomp		pkg/runtime/modules/libSceUeMalloc/nps5_uemalloc.c
 NPS5_UEMALLOC_STATS	ps5recomp		pkg/runtime/modules/libSceUeMalloc/nps5_uemalloc.c
 NPS5_UMTX_OP	ps5recomp		pkg/runtime/modules/libSceHlesys/nps5_hlesys.c
-NPS5_UNRESOLVED_RET0	ps5recomp		pkg/runtime/core/recomp_runtime.c
+NPS5_UNRESOLVED_RET0	ps5recomp	1 = an import nobody implements returns 0 (and is reported) instead of stopping the title	pkg/runtime/core/recomp_runtime.c
 NPS5_UNWIND_LOG	ps5recomp		pkg/runtime/modules/libkernel/ps4_kernel_sys.c
 NPS5_USERDATA_DIR	nativeps5		scripts/nps5lib/run.py
 NPS5_USERDATA_DIR	ps5recomp		pkg/runtime/kernel/vfs/ps4_vfs.c
@@ -2495,9 +2663,10 @@ NPS5_WINDOW_SLOT_DIR	anyps5		core/libs/prx/libSceVideoOut/src/DisplayWindow.cpp
 NPS5_WINDOW_SLOT_DIR	kyty		src/graphics/presentation/window/window.cpp
 NPS5_WINDOW_STACK	anyps5		core/libs/prx/libSceVideoOut/src/DisplayWindow.cpp
 NPS5_WINDOW_STACK	kyty		src/graphics/presentation/window/window.cpp
-NPS5_WINDOW_TITLE_NAME	anyps5		core/libs/prx/libSceVideoOut/include/DisplayWindow.hpp
+NPS5_WINDOW_TITLE_NAME	anyps5	label of the game window title	core/libs/prx/libSceVideoOut/include/DisplayWindow.hpp
 NPS5_WINDOW_TOP	anyps5		core/libs/prx/libSceVideoOut/src/DisplayWindow.cpp
 NPS5_WINDOW_TOP	kyty		src/graphics/presentation/window/window.cpp
+NPS5_WINDOW_X	nativeps5		tests/test_profdrift.py
 NPS5_WORKDIR	nativeps5		tests/compare_env.sh
 NPS5_X	nativeps5		tests/test_logsummary.py
 NPS5_YIELD_BACKOFF_AFTER	ps5recomp		pkg/runtime/kernel/threading/ps4_threading.c
