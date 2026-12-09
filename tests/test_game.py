@@ -546,6 +546,8 @@ class Ppsa34056ProfileTests(unittest.TestCase):
         "KYTY_TEXCACHE_OVERLAP_RESOLVE": "1", "KYTY_BACK_ADDRESS_BASES": "1", "KYTY_PACER": "30",
         "KYTY_STENCIL_RECORD_TO_TARGET": "1", "NPS5_DMEM_FASTMAP": "1", "KYTY_UNMAP_DRAIN_SKIP": "1", "NPS5_RY_VP9_HOST": "vt",
         "KYTY_PIPELINE_ADOPT": "1", "KYTY_PIPELINE_SKIP_PROBE": "1", "KYTY_PIPELINE_PREFETCH": "0",
+        "NPS5_RY_FOG_INJECT": "-CUSTOM_SW,-CUSTOM_SW_POINT,+BOX32@0x77f18c9,+CACHE_INDOOR@0x77f1a6d",
+        "KYTY_CS_INPUT_FILL_UNLESS_WRITTEN": "e2e5d3d7510d7bc4,b48ff38a1ed5b1c3", "KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_HOLD": "60",
     }
     FILL = ["2e55ee1d616fab97:9:4a00:80000000", "61a61b1015daf34b:13:4a00:80000000", "a611ec53bad34a00:8:4a00:80000000",
             "4360d3c46a990139:11:4a00:80000000", "e2e5d3d7510d7bc4:0:390cedba:39fba882:39c44b1e:3cf5c28f/24",
@@ -564,6 +566,15 @@ class Ppsa34056ProfileTests(unittest.TestCase):
 
     def test_fill_list_is_the_seven_rig_items(self):
         self.assertEqual(self.env()["KYTY_CS_INPUT_FILL"].split(","), self.FILL)   # Kyty caps the list at 16 items
+
+    def test_fog_guard_producers(self):
+        by = self.env()["KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_BY"].split(",")
+        self.assertEqual(len(by), 34)                                  # the 33 calculate-volume programs + the integration program
+        self.assertEqual(len(set(by)), 34)
+        self.assertIn("e2e5d3d7510d7bc4", by)
+        self.assertTrue(all(re.fullmatch(r"[0-9a-f]{16}", h) for h in by))
+        fill = self.env()["KYTY_CS_INPUT_FILL"]
+        self.assertIn("b48ff38a1ed5b1c3:0:0:0:0:0", fill)              # the fogint fill stays for levels without an injection
 
     def test_guest_args_and_guard(self):
         e = self.env()

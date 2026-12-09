@@ -98,6 +98,14 @@ env	NPS5_TICK_MAXDT=0x81c7928,0x743a760,0xa4,4,0xa0:2	-	the gameplay tick schedu
 env	KYTY_PIPELINE_ADOPT=1	gpu=kyty	the start replay hands its pipelines over instead of destroying them (as PPSA38500): with SKIP_PROBE + PREFETCH=0 0 skipped draws on three levels (was 10-153) and 0 compile hitches (ryjournal 12-09 rj3-rj5)
 env	KYTY_PIPELINE_SKIP_PROBE=1	gpu=kyty	a skipped draw probes the replay's pipelines first (ryjournal 12-09, with KYTY_PIPELINE_ADOPT)
 env	KYTY_PIPELINE_PREFETCH=0	gpu=kyty	no draw-ahead pipeline prefetch: the prefetch pool held keys the probe then skipped (rj2: 32 skipped draws with ADOPT + SKIP_PROBE, rj3: 0); frame cost: T4 A-B-A (v1.5.1 gate)
+# ---- 2026-12-09 v1.5.1 fog (ryfog-impl; USER: ship it once the level-1 speed A-B-A passes; queue 52128 PASS): under -noraytracing the game
+# leaves its Fog V2 injection pass out of the scattering-volume request; the recomp shim rewrites that request's define list so the
+# game's own injection runs (per-level fog colour), and the stand-in fog fills above yield to it whenever a real producer wrote the input.
+# The fogint fill row stays for levels whose request has no injection (only the integration pass runs there).
+env	NPS5_RY_FOG_INJECT=-CUSTOM_SW,-CUSTOM_SW_POINT,+BOX32@0x77f18c9,+CACHE_INDOOR@0x77f1a6d	-	the scattering-volume request's define list without the two RT-off-only names and with the two names of the reference list (each block name's guest literal is checked before the rule applies; refused = the game's own list): per-level fog colour from the game's own injection pass, level 1 +2.5 ms/f GPU, ~+1 ms/f wall (inside the A-A spread), speed 1.00 (ryfog-impl fB2m/R5, queue 52128)
+env	KYTY_CS_INPUT_FILL_UNLESS_WRITTEN=e2e5d3d7510d7bc4,b48ff38a1ed5b1c3	gpu=kyty	the two fog stand-in fills yield to a real producer of their input (the injected pass): no double fog
+env	KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_BY=036f656da3aa5839,1723bd4600f2d400,267a62da6a8a8292,37aa82f8e8fee608,3cd436205fea53ae,43540a3aa02c6cb9,4ecf30bea17d17fa,5253f0521aaffdda,58fd132e326ec2f4,594e11a8fc06ded6,6500a3cc3dd85788,689296b47230796b,713c3fb5a8e57ea8,771b4ecbe10d21c2,7cf207839f5b9617,7e9afddb98452ecb,8dc5ac96c5b25dec,8dc995673d278f96,91d7b0da5a6b4927,968e1bbfe340267c,9f0c3d105e066002,b10f36b8a83d882e,bbe112a659686e17,bedf35496c77c854,bffacca780be0a36,ce66d9d5310778aa,d026b3761e1c836f,d1d82f8f6ba00e59,d8b1c988b894b642,d945772dbbfe910d,dd33f6c6a70a1e56,ec8b89985a9eb3bd,f13ab56df4152fdc,e2e5d3d7510d7bc4	gpu=kyty	the producers that count: the scattering calculate-volume programs + the integration program
+env	KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_HOLD=60	gpu=kyty	the stand-in fill stays off for 60 frames after a counting write (600 kept it off ~20 s after a menu-time injection: strobe risk)
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac
 
 # ---- Facts ----

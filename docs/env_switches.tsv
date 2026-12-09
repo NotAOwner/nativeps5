@@ -1104,9 +1104,9 @@ KYTY_CS_IMAGE_SWAP	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_INPUT_FILL	kyty	<hash>:<slot>:<words>[/<first>[-<last>]],... fills a listed compute program input image with constant words before its dispatch (cap 16 items; start-up line names refused items)	src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_INPUT_FILL_AFTER_SKIP	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_INPUT_FILL_GATE	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
-KYTY_CS_INPUT_FILL_UNLESS_WRITTEN	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
-KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_BY	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
-KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_HOLD	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_UNLESS_WRITTEN	kyty	<hash>,... the KYTY_CS_INPUT_FILL / _ZERO entries of these programs yield while a real producer (KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_BY) wrote the input	src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_BY	kyty	<hash>,... compute programs whose writes count as a real producer for KYTY_CS_INPUT_FILL_UNLESS_WRITTEN	src/graphics/host_gpu/renderer/renderCompute.cpp
+KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_HOLD	kyty	<frames> (0..100000, strict decimal) the stand-in fill stays off that many frames after a counting write (0 = per frame)	src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_INPUT_FILL_UNLESS_WRITTEN_PAUSE	kyty		src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_INPUT_ZERO	kyty	<hash>:<slot>,... clears a listed compute program input before its dispatch (cap 8 items)	src/graphics/host_gpu/renderer/renderCompute.cpp
 KYTY_CS_KO	kyty		src/graphics/host_gpu/renderer/metalfx.cpp
@@ -2541,9 +2541,9 @@ NPS5_RUN_REASON	nativeps5	free text; required by scripts/run-title.sh for a run 
 NPS5_RUN_SHADER_CACHE	nativeps5	0 = `nps5 run` does not point at the stack's prepared shader cache	scripts/nps5lib/run.py
 NPS5_RUN_TAG	anyps5	name of the run's output folder under NPS5_SCRATCH/runs/<title id>/	core/libs/prx/libSceVideoOut/include/DisplayWindow.hpp
 NPS5_RUN_TAG	nativeps5	name of the run's output folder under NPS5_SCRATCH/runs/<title id>/	scripts/nps5lib/run.py
-NPS5_RY_FOG_DEFINES	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
-NPS5_RY_FOG_INJECT	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
-NPS5_RY_FOG_INJECT_LOG	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
+NPS5_RY_FOG_DEFINES	ps5recomp	file of NPS5_RY_FOG_INJECT rule items (one per line, # comments)	pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
+NPS5_RY_FOG_INJECT	ps5recomp	1 (rule from NPS5_RY_FOG_DEFINES) or <items> (-NAME drop, +NAME@0xADDR block, @NAME anchor; comma list): rewrites a scattering-volume request's define list before the guest job factory runs (every block literal checked; default off)	pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
+NPS5_RY_FOG_INJECT_LOG	ps5recomp	1|<n> one "[ryfog] req" line per request (key, count, names), and "after" when rewritten	pkg/runtime/modules/libSceAnyPS5/nps5_ryfog.c
 NPS5_RY_VP9_HOST	ps5recomp	vt = a title's VP9 decoder interface runs on the VideoToolbox host decoder; 1 = host libvpx (default: the guest decoder)	pkg/emitter/vp9host_table_test.go
 NPS5_RY_VP9_OWNFB	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_vp9host.c
 NPS5_RY_VP9_STATS	ps5recomp		pkg/runtime/modules/libSceAnyPS5/nps5_vp9host.c

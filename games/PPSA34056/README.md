@@ -9,7 +9,10 @@ run with the Kyty back end; not every level has been played through, and the kno
 - **Back end:** `kyty` (KytyPS5's renderer on KosmicKrisp). Snowdrop engine, AGC graphics.
 - **Picture:** the profile starts the game with two of its own options: `-noraytracing` (no ray tracing: the BVH build and the
   ray-traced lighting and shadow passes are not run; the profile fills the GI and fog inputs those passes would write) and `-1080p`
-  (1920x1080 output, the game's own internal resolution for it).
+  (1920x1080 output, the game's own internal resolution for it). Fog (v1.5.1): without ray tracing the game leaves its fog injection
+  pass out of the scattering request; the runtime puts it back (`NPS5_RY_FOG_INJECT`, a rule of four define names that is checked
+  against this build before it applies), so each level gets the game's own fog colour; level 1 costs about 2.5 ms per frame of GPU
+  time and about 1 ms per frame of wall time (inside run-to-run noise; the 30 fps pacer keeps 30 fps there).
 - **Frame pacing:** a 30 fps frame pacer is on by default (`KYTY_PACER=30`): on an M4 Pro 96-98 % of the frames land on 33.3 +-2 ms
   and the game runs at real time (speed 1.00). `--env KYTY_PACER=0` runs uncapped.
 - **Game speed:** the game's tick scheduler runs fixed 1/60 s ticks but clamps the frame time to 2/60 s, so below 30 fps it ran slower
@@ -31,6 +34,7 @@ run with the Kyty back end; not every level has been played through, and the kno
 | What | Result | Setup |
 |---|---|---|
 | Level 1, walking, uncapped (`KYTY_PACER=0`) | 27.1-27.2 ms per frame (about 37 fps), p99 40.7-42.6 ms, game speed 1.000, 0 shaders compiled while playing, footprint 13.8 GB | test rig = the profile's words with its own prepared cache (v1.5.1 RC check T4, 2026-12-09, one run, two 45 s windows) |
+| Level 1 with the fog injection (v1.5.1 default), uncapped | A-B-A: 28.90 / 29.03 and 28.04 / 27.87 ms per frame without, 29.51 / 29.43 with (GPU +2.4-2.6 ms per frame), game speed 1.00 | test rig, 2026-12-09, one run each, two windows |
 | Level 1 at the 30 fps pacer | 96-98 % of frames on 33.3 +-2 ms, frame-time judder RMS 2.5 / 1.2 ms (11 / 7.8 ms without the pacer), game speed 1.000 | test rig, 2026-12-09 |
 
 ## Set it up
@@ -46,7 +50,7 @@ run with the Kyty back end; not every level has been played through, and the kno
   costs too much frame time so far).
 - On the first load of some levels a character's geometry can stretch for one frame (gone after a respawn).
 - One level shows the far background clouds missing for two frames now and then; it looks like the game's own event, not proven.
-- Fog colour in some levels differs from the console (the profile fills the fog inputs that the skipped ray-traced passes would write).
+- Some levels are 20-35 % darker than on the console: the ambient light the ray-traced passes would add is missing (`-noraytracing`).
 - No ray tracing (see Picture).
 - A crash (a guest write the host protection refused) was seen once in one level; under investigation
   (`--env NPS5_KYTY_WATCH_REPAIR=1` repairs and reports that state; off by default).
