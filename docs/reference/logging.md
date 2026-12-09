@@ -53,7 +53,7 @@ HEALTH WARN cap=ok(477M/1024M) replay=9.1s/2352built notpub=383 rtbuilt=5(12ms) 
 
 `nps5 run` and `nps5 cache prepare` print this line when they end (`NPS5_HEALTH=0` turns it off, `NPS5_HEALTH_RECORD=0` leaves the
 history in `<scratch>/health/` alone), and `scripts/nps5lib/shadergate.py` prints it for a run dir and fails the gate on a `FAIL`
-(`NPS5_HEALTH_GATE=0` turns that off). The rules work for every title: the driver cache cap comes from the run's own
+(except frozen frame dumps alone, which repeat in a static scene; `NPS5_HEALTH_GATE=0` turns the check off). The rules work for every title: the driver cache cap comes from the run's own
 `KYTY_DRIVER_CACHE_MAX_MB`, else `cache cap_mb=` / `limit_mb=` of `games/<id>/game.tsv`, else 1024 MB; the memory guard from the
 run's `NPS5_SELF_MEM_LIMIT_MB`. FAIL: driver cache refused (saves stop, pipelines rebuilt every boot), boot replay over 30 s, crash
 or abort, frozen frames, a bad runner verdict, footprint at the guard. WARN: cache over 7/8 of its cap or invalidated, replay over 20 s

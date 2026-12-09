@@ -757,6 +757,13 @@ class Hooks(Base):
         r, out = self.rep(self.mk(replay(s=99.0), tag="cache-prepare"))
         self.assertEqual(r["kind"], "prepare"); self.assertTrue(out[0].startswith("HEALTH OK"))
 
+    def test_gate_does_not_block_on_frozen_dumps_alone(self):
+        run = self.mk(JNL + replay(), frames=[(b"same", 100 - 20 * i) for i in range(4)])
+        ok, lines = H.gate_result(run, self.env)
+        self.assertTrue(ok); self.assertTrue(lines[0].startswith("HEALTH FAIL")); self.assertTrue(any("frozen" in l for l in lines))
+        run = self.mk(JNL + exceed(), frames=[(b"same", 100 - 20 * i) for i in range(4)])
+        self.assertFalse(H.gate_result(run, self.env)[0])
+
     def test_run_hook_prints_and_never_raises(self):
         import run as runmod
         a = self.mk(JNL + replay(), tag="hk1")

@@ -640,12 +640,14 @@ def report(run, environ=None, title=None, kind=None, record=None, out=print):
 
 
 def gate_result(run, environ=None, title=None):
-    """For the release gate (shadergate.py): -> (ok, [lines]); (True, []) when the dir is not an nps5 run dir (no run.json) or NPS5_HEALTH_GATE=0."""
+    """For the release gate (shadergate.py): -> (ok, [lines]); every FAIL except "frozen" blocks; (True, []) when the dir is not an nps5 run dir (no run.json) or NPS5_HEALTH_GATE=0."""
     environ = os.environ if environ is None else environ
     if (environ.get("NPS5_HEALTH_GATE", "1") or "1") == "0" or not os.path.isfile(os.path.join(run, "run.json")):
         return True, []
     r = analyze(run, title, None, environ)
-    return verdict_of(r) != "FAIL", lines_of(r)
+    # frame dumps of a static scene (a menu, a loading screen) repeat: "frozen" is shown but never blocks a release by itself
+    blocking = [m for m in r["fails"] if not m.startswith("frozen:")]
+    return not blocking, lines_of(r)
 
 
 def newest_runs(tid, environ, n=1):
