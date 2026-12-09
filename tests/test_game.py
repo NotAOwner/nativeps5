@@ -480,6 +480,9 @@ class PlayroomRayTracingTests(unittest.TestCase):
         e = self.env("PPSA01325", "kyty")
         self.assertEqual(e.get("KYTY_RT_HW"), "1")
         self.assertEqual(e.get("KYTY_RT_BUDGET_GUARD"), "1")      # guards Labo wherever KYTY_RT_HW turns itself off (M1/M2)
+        # pr10m: the Kyty start-up prewarm of the ray tracing pipelines (on by default under KYTY_RT_HW) is what keeps the first Labo
+        # frame free of live compiles after a prepare (zero-live-compile release gate): the profile must not turn it off
+        self.assertNotEqual(e.get("KYTY_RT_HW_PREWARM"), "0")
         a = self.env("PPSA01325", "anyps5")
         self.assertNotIn("KYTY_RT_HW", a)
         self.assertNotIn("KYTY_RT_BUDGET_GUARD", a)
