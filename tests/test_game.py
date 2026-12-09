@@ -500,6 +500,12 @@ class PlayroomRayTracingTests(unittest.TestCase):
         self.assertNotIn("-lvl", d["args"])                   # the level is swapped by the overlay, not named
         self.assertIn(d.get("save"), (None, "", "-"))
 
+    def test_title_stays_the_first_scene(self):
+        # `nps5 cache prepare` runs its two warm starts with the FIRST scene row (cache.warm_starts): `start` placed first would have
+        # changed every player's prepare from the title screen to a hub start without a save
+        p = game.Profile(os.path.join(game.REPO, "games", "PPSA01325"))
+        self.assertEqual([r[0] for r in p.scenes() if r and "*" not in r[0]][0], "title")
+
     def test_register_row_present(self):
         with open(os.path.join(game.REPO, "games", "PPSA01325", "promotions.tsv")) as f:
             rows = [l.rstrip("\n").split("\t") for l in f if l.startswith("PPSA01325\t")]

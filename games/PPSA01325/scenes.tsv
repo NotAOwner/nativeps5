@@ -4,7 +4,7 @@
 # `--until scene:<level>` never fires for a *_main level (use time:N); the game's own line `LoadLevelResources: <level>` is in run.out. Use a COPY of your save (--save).
 # Without a save: scripts/playroom-start-level.sh <level> mounts that level's files over the hub's (NPS5_OVERLAY_DIR) and runs
 # the `start` scene below, so the level loads where the hub would (the hub itself is not reachable in that run).
-start	-skipIntro	-	time:60	90	-	Skip the intro (used by scripts/playroom-start-level.sh, which swaps the start level)
 title	-	-	scene:title_new	60	new	Title screen
+start	-skipIntro	-	time:60	90	-	Skip the intro (used by scripts/playroom-start-level.sh, which swaps the start level)
 level:*	-skipIntro -lvl {name} env:NPS5_OVERLAY_DIR={dir}/levelargs	-	time:120	170	-	Any level folder by name (for example jetpack_mini_12_main, climbing_mini_11_main); needs a save past the opening, use a copy
 activity:*	-skipIntro env:NPS5_GAME_INTENT=launchActivity:activityId={name}	-	time:120	150	-	Any activity by its id (needs a save past the opening and a runtime with game intents: not in v1.4.7, where the title stays in the hub)
