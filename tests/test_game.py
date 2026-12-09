@@ -515,6 +515,47 @@ class PlayroomRayTracingTests(unittest.TestCase):
         self.assertIn(("KYTY_RT_HW=1", "KEEP"), [(r[1], r[2]) for r in rows])
 
 
+class EnvSwitchTableTests(unittest.TestCase):
+    """rtreview (2026-12-09): docs/env_switches.tsv has four columns on every row: name, component, meaning, source. A row with
+    a missing tab (KYTY_RT_HW_VERIFY read `kytywith KYTY_RT_HW: ...`) is skipped by scripts/gen_env_switches.py (it keeps rows
+    of len >= 4): the meaning is lost when that component is scanned, and the whole row is dropped when it is not."""
+
+    def lines(self):
+        with open(os.path.join(game.REPO, "docs", "env_switches.tsv"), encoding="utf-8") as f:
+            return f.read().splitlines()
+
+    def test_every_row_has_four_columns(self):
+        lines = self.lines()
+        self.assertEqual(lines[0], "name\tcomponent\tmeaning\tsource")
+        bad = [(i + 1, l[:60]) for i, l in enumerate(lines) if l and len(l.split("\t")) != 4]
+        self.assertEqual(bad, [])
+
+    def test_name_component_and_source_set(self):
+        # the meaning may be empty (the generator adds new names without one); the other three never are
+        for l in self.lines()[1:]:
+            if l:
+                c = (l.split("\t") + ["", "", ""])[:4]
+                self.assertTrue(c[0].strip() and c[1].strip() and c[3].strip(), l[:60])
+
+    def test_no_duplicate_rows(self):
+        keys = [tuple(l.split("\t")[:2]) for l in self.lines()[1:] if l]
+        seen, dups = set(), []
+        for k in keys:
+            if k in seen:
+                dups.append(k)
+            seen.add(k)
+        self.assertEqual(dups, [])
+
+    def test_ray_tracing_rows_have_a_meaning(self):
+        rows = {tuple(l.split("\t")[:2]): l.split("\t") for l in self.lines()[1:] if l}
+        for name, comp in (("KYTY_RT_HW", "kyty"), ("KYTY_RT_HW_VERIFY", "kyty"), ("KYTY_RT_HW_PREWARM", "kyty"),
+                           ("KK_RAYTRACING", "kosmickrisp")):
+            r = rows.get((name, comp))
+            self.assertIsNotNone(r, name)
+            self.assertEqual(len(r), 4, name)
+            self.assertTrue(r[2].strip(), name)
+
+
 class GuardRowSmallMacTests(unittest.TestCase):
     """revfix 2026-12-03: a fixed NPS5_SELF_MEM_LIMIT_MB profile row above a Mac's own limit (37/48 of its RAM) refuses the title on
     that Mac, so a profile row is only for a title that targets 24 GB Macs. Every other title composes on a 16 GB and an 18 GB Mac
