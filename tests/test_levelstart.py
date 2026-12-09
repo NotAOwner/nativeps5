@@ -97,6 +97,71 @@ class LevelStartTests(unittest.TestCase):
             levelstart.make_overlay("lvl_a", root, {"level.lvx": b"2"})
             self.assertFalse(os.path.exists(stale))
 
+    def test_level_name_edges(self):
+        # \Z, not $: a trailing newline is not a name; ASCII letters only; no NUL, no spaces, no None
+        for bad in ("lvl\n", "lvl\r", "lvl\x00", " lvl", "lvl ", "läb", "lvl/..", None):
+            with self.assertRaises(levelstart.Err):
+                levelstart.check_level(bad)
+
+    def test_overlay_refuses_a_bad_name_before_removing_anything(self):
+        # make_overlay removes <root>/start-<level> first: a name with a path in it must fail before that rmtree
+        with tempfile.TemporaryDirectory() as t:
+            root = os.path.join(t, "ovl")
+            os.makedirs(root)
+            keep = os.path.join(t, "keep")
+            os.makedirs(keep)
+            open(os.path.join(keep, "file"), "w").close()
+            for bad in ("../keep", "x/../../keep", ".."):
+                with self.assertRaises(levelstart.Err):
+                    levelstart.make_overlay(bad, root, {"level.lvx": b"1"})
+            self.assertTrue(os.path.exists(os.path.join(keep, "file")))
+            self.assertEqual(os.listdir(root), [])
+
+    def test_stub_tree_without_package(self):
+        # a package stub tree whose .pkg is unknown: a refusal naming GAME, before any helper is looked for
+        game = dict(kind="package", app0="/srv/stub", pkg="")
+        with self.assertRaises(levelstart.Err) as cm:
+            levelstart.read_level("lvl_a", {}, "/srv", game=game)
+        self.assertIn("set GAME to the .pkg", str(cm.exception))
+
+    def test_package_without_helper(self):
+        from nps5lib import pkgsource
+        saved = pkgsource.find_helper
+        pkgsource.find_helper = lambda environ: ""
+        try:
+            game = dict(kind="package", app0="/srv/none", pkg="/srv/game.pkg")
+            with self.assertRaises(levelstart.Err) as cm:
+                levelstart.read_level("lvl_a", {}, "/srv", game=game)
+            self.assertIn("nps5-pkgfsd", str(cm.exception))
+        finally:
+            pkgsource.find_helper = saved
+
+    def test_own_package_client_closed(self):
+        # the client read_level opens itself is closed again, after a read and after a missing level alike
+        from nps5lib import pkgsource
+        entries = {"data/prein/levels/lvl_b/%s" % n: n.encode() for n in levelstart.FILES}
+        made = []
+
+        class OwnClient(FakeClient):
+            def __init__(self, helper, pkg):
+                super().__init__(entries)
+                self.closed = False
+                made.append(self)
+
+            def close(self):
+                self.closed = True
+
+        saved = pkgsource.find_helper, pkgsource.PkgClient
+        pkgsource.find_helper, pkgsource.PkgClient = (lambda environ: "/srv/helper"), OwnClient
+        try:
+            game = dict(kind="package", app0="/srv/none", pkg="/srv/game.pkg")
+            self.assertEqual(levelstart.read_level("lvl_b", {}, "/srv", game=game), {n: n.encode() for n in levelstart.FILES})
+            with self.assertRaises(levelstart.Err):
+                levelstart.read_level("lvl_missing", {}, "/srv", game=game)
+        finally:
+            pkgsource.find_helper, pkgsource.PkgClient = saved
+        self.assertEqual([c.closed for c in made], [True, True])
+
 
 if __name__ == "__main__":
     unittest.main()
