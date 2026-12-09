@@ -129,12 +129,10 @@ def ro_mode(environ=None):
 
 # ---------------------------------------------------------------- frames
 def _frames(run, env):
-    """frame dump files that belong to the run: <run>/frames and the dump dirs its env names (KYTY_DUMP_DIR, KYTY_KO_CTL)."""
+    """frame dump files that belong to the run: <run>/frames and the dump dir its env names (KYTY_DUMP_DIR)."""
     dirs = [os.path.join(run, "frames")]
-    for k in ("KYTY_DUMP_DIR", "KYTY_KO_CTL"):
-        v = env.get(k)
-        if v:
-            dirs.append(v)
+    if env.get("KYTY_DUMP_DIR"):
+        dirs.append(env["KYTY_DUMP_DIR"])
     out, seen = [], set()
     for d in dirs:
         try:

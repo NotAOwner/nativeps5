@@ -1480,7 +1480,6 @@ KYTY_KILL_EXITS_VERIFY_LIMITS	kyty		src/graphics/host_gpu/renderer/renderDraw.cp
 KYTY_KILL_EXITS_VERIFY_TRIGGER	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_KILL_EXITS_VERIFY_ULP	kyty		src/graphics/host_gpu/renderer/renderDraw.cpp
 KYTY_KK_TAG	kyty		src/graphics/host_gpu/renderer/pipeline/shaders.cpp
-KYTY_KO_CTL	nativeps5		scripts/nps5lib/health.py
 KYTY_LABEL_ADDR_LOG	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_LABEL_COMPLETION_INTERRUPTS	kyty		src/graphics/guest_gpu/graphicsRun.cpp
 KYTY_LABEL_COMPLETION_NOORDER	kyty		src/graphics/guest_gpu/graphicsRun.cpp
