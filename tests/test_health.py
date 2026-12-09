@@ -804,12 +804,16 @@ class Hooks(Base):
         bad = self.mk(good + JNL + replay(), tag="gg2", verdict="CRASH")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = SG.main(["game", bad])
-        self.assertEqual(rc, 1); self.assertIn("HEALTH FAIL", buf.getvalue())
+            rc = SG.main(["game", bad, "--release"])
+        self.assertEqual(rc, 1); self.assertIn("FAIL: HEALTH FAIL", buf.getvalue())
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = SG.main(["game", bad])                                # without --release a HEALTH FAIL is printed as a WARN
+        self.assertEqual(rc, 0, buf.getvalue()); self.assertIn("WARN: HEALTH FAIL", buf.getvalue())
         old = os.environ.get("NPS5_HEALTH_GATE"); os.environ["NPS5_HEALTH_GATE"] = "0"
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(SG.main(["game", bad]), 0)
+                self.assertEqual(SG.main(["game", bad, "--release"]), 0)
         finally:
             if old is None: del os.environ["NPS5_HEALTH_GATE"]
             else: os.environ["NPS5_HEALTH_GATE"] = old

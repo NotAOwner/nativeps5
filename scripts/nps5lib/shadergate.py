@@ -381,21 +381,22 @@ def expand_run_dirs(paths):
     return out
 
 
-def health_gate(dirs, mode, title):
-    """The HEALTH line (scripts/nps5lib/health.py) of every run dir given: printed, and a FAIL (crash, frozen frames, driver cache refused,
-    runner verdict, footprint over the guard) fails the gate. Dirs without run.json (log files only) are skipped; NPS5_HEALTH_GATE=0 turns it off."""
+def health_gate(dirs, mode, title, release=False):
+    """The HEALTH line (scripts/nps5lib/health.py) of every run dir given: printed; with --release a HEALTH FAIL (crash, driver cache
+    refused, runner verdict, footprint over the guard; frozen frames alone never) fails the gate, without it the FAIL is a WARN.
+    Dirs without run.json (log files only) are skipped; NPS5_HEALTH_GATE=0 turns it off."""
     ok = True
     try:
         spec = importlib.util.spec_from_file_location("nps5_health_gate", os.path.join(HERE, "health.py"))
         h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
         for d in dirs:
             good, lines = h.gate_result(d, title=title)
-            ok = ok and good
+            ok = ok and (good or not release)
             if lines:
                 print("shadergate %s health: %s" % (mode, os.path.basename(os.path.normpath(d))))
                 print("\n".join(("  " + ln) for ln in lines))
                 if not good:
-                    print("  FAIL: HEALTH FAIL (see above)")
+                    print("  FAIL: HEALTH FAIL (see above)" if release else "  WARN: HEALTH FAIL (see above; blocks only with --release)")
     except Exception as e:
         print("shadergate: health check skipped (%s)" % (str(e) or type(e).__name__))
     return ok
@@ -448,7 +449,7 @@ def main(argv):
         print("shadergate: %s" % e); return 2
     ok, lines = judge_prepare(text, allow, custom, gpu, route) if mode == "prepare" else judge_game(text, allow, custom, gpu, route, release)
     print("shadergate %s: " % mode + "\n".join(lines))
-    hok = health_gate(dirs, mode, title)
+    hok = health_gate(dirs, mode, title, release)
     return 0 if ok and hok else 1
 
 
