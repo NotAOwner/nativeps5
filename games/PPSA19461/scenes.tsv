@@ -4,3 +4,7 @@ play	-	pad/cross3s.vpad	time:165	170	new	Boot with Cross taps (press-start scree
 skipprobe	-	pad/skipprobe.vpad	time:170	175	new	Bring-up probe: menus, then Options + held Cross through the cinematic, then walk right with attacks
 ingame	-	pad/ingame.vpad	time:170	175	new	Menus, the save slot, Circle held to skip cinematics and dialogue, then walk right with attacks and jumps (bring-up)
 ingame2	-	pad/ingame2.vpad	time:170	175	new	Menus, the save slot, then walk right with double jumps and attacks, Circle held to skip dialogue (bring-up)
+ingame3	-	pad/ingame3.vpad	time:170	175	new	Menus, the save slot, stage 1 to the double-jump tutorial, then step back and double jump onto the towers (bring-up)
+menus	-	pad/menus.vpad	time:170	175	new	Stage 1, then the pause menu and its entries one level deep (bring-up probe)
+menuinput	-	pad/menuinput.vpad	time:110	115	new	Pause menu navigation probe: d-pad down against left stick down (bring-up)
+worldmap	-	pad/worldmap.vpad	time:150	155	new	Stage 1, pause, World Map: the world map scene (bring-up probe)
