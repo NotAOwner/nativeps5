@@ -49,6 +49,7 @@ env	NPS5_AJM_INIT_ANY_RESERVED=1	-	sceAjmInitialize gets a nonzero first argumen
 env	NPS5_AJM_OPUS=1	-	AJM codec 24 (Opus) decodes through libopus (dlopen only when on): the Wwise sound banks are Opus; shi_b6: Opus jobs decode, 0 errors
 env	NPS5_HLE2612=1	-	the 12-26 HLE ports (AJM batch builders) answer as ported instead of the unbound 0 that NPS5_UNRESOLVED_RET0 titles keep: the Wwise decode batches are built (shi_b6; as PPSA34056)
 env	NPS5_AO2_PUSH_ROOM=1	-	AudioOut2 blocking push returns once the next grain fits (Wwise PS5 sink renders only after a push returns; without it audio advances only on input-driven RenderAudio)
+env	NPS5_ULT=1	-	libSceUlt (user-assemblies module: a ulthread runtime, a waiting-queue pool and 3 mutexes at start) answers through the recomp's modules/libSceUlt (a host mutex per ULT mutex) instead of the unbound 0 that NPS5_UNRESOLVED_RET0 gives (Create "OK" with no object, Lock/Unlock no exclusion); laptop ult_b ingame6 + stage-5 save: runtime/pool/3 mutexes created, Lock/Unlock 0x0, 0 faults, audio stats and frames as the switch-off run (needs recomp nps5-one-recomp-v152-ult)
 env	KYTY_PACER=60	gpu=kyty	frame pacer at 60 fps (USER 12-10: default for this title; uncapped ~120-150 fps made the between-level run and loading animations too fast; box 3 shi_b9: 59.4 fps avg, p50 16.66 ms, p99 19.5 ms)
 env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
 env	NPS5_WINDOW_TITLE_NAME=SHINOBI	-	window title label

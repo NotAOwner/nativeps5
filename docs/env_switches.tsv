@@ -2645,6 +2645,7 @@ NPS5_UECVAR_SET	ps5recomp	Unreal Engine titles: `name=value[,..]` console variab
 NPS5_UECVAR_SET_FOR	ps5recomp		pkg/runtime/core/nps5_uecvar.c
 NPS5_UEMALLOC_POISON	ps5recomp		pkg/runtime/modules/libSceUeMalloc/nps5_uemalloc.c
 NPS5_UEMALLOC_STATS	ps5recomp		pkg/runtime/modules/libSceUeMalloc/nps5_uemalloc.c
+NPS5_ULT	ps5recomp	libSceUlt runtimes, waiting-queue pools and mutexes: 1 = the HLE answers (host mutex per ULT mutex), 0 = the unbound answer (0, counted as unresolved); unset = HLE unless NPS5_UNRESOLVED_RET0=1	pkg/runtime/modules/libSceUlt/nps5_ult.c
 NPS5_UMTX_OP	ps5recomp		pkg/runtime/modules/libSceHlesys/nps5_hlesys.c
 NPS5_UNRESOLVED_RET0	ps5recomp	1 = an import nobody implements returns 0 (and is reported) instead of stopping the title	pkg/runtime/core/recomp_runtime.c
 NPS5_UNWIND_LOG	ps5recomp		pkg/runtime/modules/libkernel/ps4_kernel_sys.c
