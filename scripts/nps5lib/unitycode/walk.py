@@ -71,7 +71,11 @@ def walk_objects(src, stats):
 
 def _objects(cont, sf, objs, tree, cid, seen, stats):
     for o in objs:
-        raw = sf.read_object(o)
+        try:
+            raw = sf.read_object(o)
+        except (unityfs.BundleError, struct.error, ValueError):     # a damaged storage block (Lz4Error is a ValueError): count it, go on
+            stats['object_parse_errors'] += 1
+            continue
         sha = hashlib.sha256(raw).hexdigest()[:16]
         if sha in seen:
             continue
@@ -141,7 +145,7 @@ def unity_module(src, stats, suffixes=None):
                 r = _emit(stats, sha, typ, kind, elf, hs, plat)
                 if r:
                     yield r
-        except (ushader.ShaderError, struct.error, KeyError, IndexError, TypeError):
+        except (ushader.ShaderError, struct.error, KeyError, IndexError, TypeError, ValueError):   # ValueError: Lz4Error of a damaged blob
             stats['blob_errors'] += 1
 
 

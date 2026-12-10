@@ -12,7 +12,7 @@ MAGIC = b'UnityFS\x00'
 COMP_NONE, COMP_LZMA, COMP_LZ4, COMP_LZ4HC = 0, 1, 2, 3
 
 
-class BundleError(Exception):
+class BundleError(ValueError):
     pass
 
 
@@ -31,9 +31,12 @@ def _decomp(data, usize, kind):
         props = data[0]
         lc, lp, pb = props % 9, (props // 9) % 5, props // 45
         dict_size = struct.unpack_from('<I', data, 1)[0]
-        d = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[{
-            'id': lzma.FILTER_LZMA1, 'dict_size': dict_size, 'lc': lc, 'lp': lp, 'pb': pb}])
-        return d.decompress(bytes(data[5:]), usize)
+        try:
+            d = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[{
+                'id': lzma.FILTER_LZMA1, 'dict_size': dict_size, 'lc': lc, 'lp': lp, 'pb': pb}])
+            return d.decompress(bytes(data[5:]), usize)
+        except lzma.LZMAError as e:
+            raise BundleError('lzma: %s' % e)
     raise BundleError('unknown compression %d' % kind)
 
 

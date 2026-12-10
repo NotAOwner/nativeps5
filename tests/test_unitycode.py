@@ -340,6 +340,36 @@ class Walk(unittest.TestCase):
         self.assertEqual(st['bad_containers'], 1)
 
 
+class Damaged(unittest.TestCase):
+    def test_truncated_lz4_is_a_value_error(self):
+        for bad in (b'\xf0', b'\x10a\x01', b'\x1f' + b'a'):
+            with self.assertRaises(ValueError):
+                lz4raw.decode_py(bad, 50)
+
+    def test_corrupt_directory_block_is_counted_not_fatal(self):
+        b = bytearray(make_bundle([('CAB-x', 4, b'x' * 40)]))
+        hdr_end = len(unityfs.MAGIC) + 4 + len(b'5.x.x\x00') + len(b'2021.3.0f1\x00') + 20
+        o = (hdr_end + 15) & ~15
+        b[o:o + 4] = b'\xf0\xff\xff\xff'                 # directory block: literal run beyond its end
+        tmp = tempfile.mkdtemp()
+        try:
+            open(os.path.join(tmp, 'a.bundle'), 'wb').write(bytes(b))
+            st = walk.Stats()
+            list(walk.walk_programs(sources.DirSource(tmp), st))
+            self.assertEqual(st['bad_containers'], 1)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_string_and_data_lengths_are_bounded(self):
+        for t in ('string', 'TypelessData'):
+            node = serialized.Node(0, t, 'x', -1, 0)
+            for n in (-8, 1000):
+                with self.assertRaises(serialized.SerializedError):
+                    serialized.read_value(node, struct.pack('<i', n) + b'abcd', 0)
+        node = serialized.Node(0, 'string', 'x', -1, 0)
+        self.assertEqual(serialized.read_value(node, struct.pack('<i', 2) + b'ab\0\0', 0), ('ab', 8))
+
+
 class Ensure(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(); self.game = os.path.join(self.tmp, 'game'); game_files(self.game)
@@ -405,7 +435,7 @@ class BuildStep(unittest.TestCase):
         self.assertTrue(any('current' in l for l in self.logs))
 
     def test_app_ver_falls_back_to_the_content_version(self):
-        self.profile("engine\tUnity (PS5 player)\n")
+        self.profile("engine\tUnity (PS5 player)\ncache\tkind=kyplst\tdir=player\tcode=unity\n")
         self.assertEqual(self.step(), 'built')
         store = os.path.join(self.tmp, 'scratch', 'cache', 'PPSA00002', 'PPSA00002.codestore')
         self.assertTrue(ensure.store_current(store, 'PPSA00002', '01.000.000'))
@@ -415,6 +445,13 @@ class BuildStep(unittest.TestCase):
         self.assertEqual(self.step(), 'off')
         self.profile(self.ROWS)
         self.assertEqual(self.step(NPS5_UNITY_CODESTORE='0'), 'off')
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, 'scratch')))
+
+    def test_unity_title_without_the_code_unity_row_is_untouched(self):
+        self.profile("engine\tUnity (PS5 player)\ncache\tkind=kyplst\tdir=player\tcode=ue5\tapp_ver=01.000.000\n")
+        self.assertIsNone(self.step())
+        self.profile("engine\tUnity (PS5 player)\n")
+        self.assertIsNone(self.step())
         self.assertFalse(os.path.exists(os.path.join(self.tmp, 'scratch')))
 
     def test_other_engines_and_unknown_titles_are_untouched(self):

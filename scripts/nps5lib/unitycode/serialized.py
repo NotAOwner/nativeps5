@@ -175,11 +175,15 @@ def read_value(node, b, o, raw_bytes=True):
         o += struct.calcsize(f)
     elif t == 'string':
         n = struct.unpack_from('<i', b, o)[0]
+        if n < 0 or o + 4 + n > len(b):
+            raise SerializedError('string overruns object')
         v = b[o + 4:o + 4 + n].decode('utf-8', 'replace')
         o = (o + 4 + n + 3) & ~3
         return v, o
     elif t == 'TypelessData':
         n = struct.unpack_from('<i', b, o)[0]
+        if n < 0 or o + 4 + n > len(b):
+            raise SerializedError('data overruns object')
         v = b[o + 4:o + 4 + n]
         o += 4 + n
     elif node.kids and node.kids[0].type == 'Array':

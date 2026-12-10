@@ -7,12 +7,19 @@ import ctypes
 _impl = None
 
 
-class Lz4Error(Exception):
+class Lz4Error(ValueError):   # a ValueError: callers that skip a damaged file (walk, build step) catch it
     pass
 
 
 def decode_py(src, usize):
     """Reference decoder for one raw LZ4 block."""
+    try:
+        return _decode_py(src, usize)
+    except IndexError:
+        raise Lz4Error('truncated block')
+
+
+def _decode_py(src, usize):
     src = bytes(src)
     out = bytearray()
     i, n = 0, len(src)

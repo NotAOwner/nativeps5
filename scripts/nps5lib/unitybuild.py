@@ -20,7 +20,8 @@ def title_of(app0):
 
 
 def is_unity(p):
-    return (p.one("engine", "") or "").startswith("Unity (PS5")
+    """Opt-in: a Unity (PS5 player) title whose `cache` row says code=unity (any other Unity title is left alone)."""
+    return (p.one("engine", "") or "").startswith("Unity (PS5") and "code=unity" in (p.one("cache", "") or "").split()
 
 
 def switched_off(p, environ):
