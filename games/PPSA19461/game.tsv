@@ -26,8 +26,11 @@ run_secs	default=150	max=180
 # bring-up: the boot shows black for a long time (shi_b1: EARLY_BLACK at ~65 s while the title still ran); stop on black only late
 blank_fail_s	150
 stall_fail_s	170
-# no shipped list yet (Unity loads shaders at run time): one stable per-player cache dir the title fills while it is played
-cache	kind=journal
+# shipped list (pipelines.kyplst: 137 shaders, 97 pipelines, no game code) + one stable per-player cache dir the title also fills while it is played.
+# code=unity: the list's <runtime> shaders (133 of 137) take their code from a per-player code store that `nps5 build` / the first start /
+# `nps5 cache prepare` write from YOUR game files (nps5lib/unitycode; seconds, local only, never shipped). `nps5 cache prepare` then
+# prebuilds the pipelines and KosmicKrisp's library cache. Off-switch of the build-time step: env NPS5_UNITY_CODESTORE=0.
+cache	kind=kyplst	dir=player	code=unity	app_ver=01.200.000
 
 # ---- Environment words (the Unity engine base, as PPSA28997; see work/bringup/unity-ps5.md for each one's cause) ----
 env	NPS5_VQ_RESERVED_UNCOMMITTED=1	-	Unity's virtual-memory commit reads VirtualQuery isCommitted on reserved ranges (without it the first heap touch faults)
@@ -46,6 +49,7 @@ env	NPS5_AJM_INIT_ANY_RESERVED=1	-	sceAjmInitialize gets a nonzero first argumen
 env	NPS5_AJM_OPUS=1	-	AJM codec 24 (Opus) decodes through libopus (dlopen only when on): the Wwise sound banks are Opus; shi_b6: Opus jobs decode, 0 errors
 env	NPS5_HLE2612=1	-	the 12-26 HLE ports (AJM batch builders) answer as ported instead of the unbound 0 that NPS5_UNRESOLVED_RET0 titles keep: the Wwise decode batches are built (shi_b6; as PPSA34056)
 env	NPS5_AO2_PUSH_ROOM=1	-	AudioOut2 blocking push returns once the next grain fits (Wwise PS5 sink renders only after a push returns; without it audio advances only on input-driven RenderAudio)
+env	KYTY_PACER=60	gpu=kyty	frame pacer at 60 fps (USER 12-10: default for this title; uncapped ~120-150 fps made the between-level run and loading animations too fast; box 3 shi_b9: 59.4 fps avg, p50 16.66 ms, p99 19.5 ms)
 env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
 env	NPS5_WINDOW_TITLE_NAME=SHINOBI	-	window title label
 env	NPS5_GPU=kyty	gpu=kyty	back end selector word
