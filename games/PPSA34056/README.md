@@ -1,7 +1,7 @@
 # Rayman Legends Retold (`PPSA34056`)
 
 Game note. No game data is here and none is accepted; you need your own dump ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
-**Status (v1.5.1): preview (bring-up).** The intro movies, the warning and logo screens, the title, the menus, saves and the levels
+**Status (v1.5.2): preview (bring-up).** The intro movies, the warning and logo screens, the title, the menus, saves and the levels
 run with the Kyty back end; not every level has been played through, and the known issues below are open.
 
 - **Version:** 01.000.000. Every dump form of that version works the same: its folder or its `.pkg`, with a SELF, fake-signed SELF or
@@ -21,6 +21,9 @@ run with the Kyty back end; not every level has been played through, and the kno
   the same address gets its own image: the church level no longer strobes, every frame of one of two per-frame colour sets was black) and
   `KYTY_STENCIL_SAME_PLANE=1` (a stencil plane's second record follows its holder: the level-1 mushrooms and the character no longer
   flicker; a USER playtest of the release candidate: "mushrooms look fixed, Rayman fine too, the enemy fine").
+- **Landing dust and puffs (v1.5.2):** without ray tracing the particle programs read their light from the engine's black placeholder
+  texture, so dust and puffs came out black; `KYTY_PS_INPUT_STANDIN` gives 24 listed bindings a neutral light value instead, only where
+  that placeholder is bound (`KYTY_PS_INPUT_STANDIN_ONLY`). Off: `--env KYTY_PS_INPUT_STANDIN=`.
 - **Frame pacing:** a 30 fps frame pacer is on by default (`KYTY_PACER=30`): on an M4 Pro 96-98 % of the frames land on 33.3 +-2 ms
   and the game runs at real time (speed 1.00). `--env KYTY_PACER=0` runs uncapped.
 - **Game speed:** the game's tick scheduler runs fixed 1/60 s ticks but clamps the frame time to 2/60 s, so below 30 fps it ran slower
@@ -57,11 +60,11 @@ The level runs with a stack-sampling hook inside the run showed hitches while th
 3. `scripts/nps5 cache prepare PPSA34056`
 4. `scripts/nps5 run PPSA34056 --play`, or start the `.app` `nps5 build` made.
 
-## Known issues (to be fixed in v1.5.2)
+## Known issues
 
 - On the first load of some levels a character's geometry can stretch for one frame (gone after a respawn); a fix (first touch of the
   vertex heap, `KYTY_DMA_PREFAULT_*`) is in progress and stays off in this release.
-- Black dust where a landing puff should be (known, not diagnosed yet).
+- The pink and white flash of a defeated enemy is missing (the black landing dust and puffs of v1.5.1 are fixed, see Picture fixes).
 - Two short hitches in the intro movies on the first start after a cache build.
 - Some levels are 20-35 % darker than on the console: the ambient light the ray-traced passes would add is missing (`-noraytracing`).
 - Fog levels such as OMX1 (Shields up and down) run at about 30 fps or just below on an M4 Pro (GPU-bound, see Measured).
