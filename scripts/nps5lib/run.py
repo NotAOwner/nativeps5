@@ -944,7 +944,9 @@ def shader_cache_words(tid, environ, app0, adopt=True):
         if cx.kind == "journal" or (cachemod.ue5_row(cx.p) and not os.path.isfile(cx.list_path)):   # code=ue5 without its list yet = the journal cache
             fresh = not os.path.isdir(cx.dir) or not os.listdir(cx.dir)
             os.makedirs(cx.dir, exist_ok=True)
-            out = [(k, v, None) for k, v in cachemod.cache_env(tid, cx.dir, cx.metal, with_libcache=os.path.isdir(os.path.join(cx.dir, "kk-libcache", "lib")), environ=environ) + cachemod.journal_words(cx)]
+            # journal kind: KK library cache only for code=unity titles (review 12-10: other journal titles, e.g. SAROS, keep their exact env)
+            jlib = cachemod.unity_row(cx.p) and os.path.isdir(os.path.join(cx.dir, "kk-libcache", "lib"))
+            out = [(k, v, None) for k, v in cachemod.cache_env(tid, cx.dir, cx.metal, with_libcache=jlib, environ=environ) + cachemod.journal_words(cx)]
             if fresh:
                 out.append((None, None, "first session: shaders compile while you play; later sessions start from this cache (%s)" % cx.dir))
             return out

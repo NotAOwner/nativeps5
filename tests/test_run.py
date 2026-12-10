@@ -545,6 +545,19 @@ class CacheKinds(unittest.TestCase):
         tid, opts = run.parse_args(["PPSA00001"]); p2 = run.compose(tid, opts, env)
         self.assertFalse([w for w in p2.warnings if w.startswith("first session")]); self.assertEqual(p2.env["KYTY_PROGRAM_CACHE_PATH"], p.env["KYTY_PROGRAM_CACHE_PATH"])
 
+    def test_journal_plan_libcache_only_for_unity_rows(self):
+        # review 12-10: an existing kk-libcache/lib must not add KK_LIBCACHE_DIR to a plain journal title (e.g. SAROS); code=unity opts in
+        d, env, p = self.plan("cache\tkind=journal")
+        pdir = os.path.join(env["NPS5_SCRATCH"], "cache", "PPSA00001", "kyty-player")
+        os.makedirs(os.path.join(pdir, "kk-libcache", "lib"), exist_ok=True)
+        tid, opts = run.parse_args(["PPSA00001"]); p2 = run.compose(tid, opts, env)
+        self.assertNotIn("KK_LIBCACHE_DIR", p2.env)
+        d3, env3, p3 = self.plan("cache\tkind=journal\tcode=unity")
+        pdir3 = os.path.join(env3["NPS5_SCRATCH"], "cache", "PPSA00001", "kyty-player")
+        os.makedirs(os.path.join(pdir3, "kk-libcache", "lib"), exist_ok=True)
+        tid, opts = run.parse_args(["PPSA00001"]); p4 = run.compose(tid, opts, env3)
+        self.assertIn("KK_LIBCACHE_DIR", p4.env)
+
     def test_journal_plan_with_the_cache_off_has_none_of_it(self):
         d, env, p = self.plan("cache\tkind=journal", dict(NPS5_RUN_SHADER_CACHE="0"))
         for k in self.CACHE_KEYS + self.LIST_KEYS + ("KYTY_PIPELINE_LIST",):

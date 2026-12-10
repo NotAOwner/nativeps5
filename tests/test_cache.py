@@ -1683,7 +1683,8 @@ class T(unittest.TestCase):
             cache.ensure_code_store(c, log=lambda m: None)
 
     def test_journal_start_uses_the_library_cache_once_it_has_libraries(self):
-        self.set_cache_row("cache\tkind=journal"); c = self.ctx(kinds=("kyplst", "journal"))
+        # code=unity journal titles only (review 12-10); a plain journal title keeps its pre-12-10 env even with a kk-libcache/lib dir
+        self.set_cache_row("cache\tkind=journal\tcode=unity"); c = self.ctx(kinds=("kyplst", "journal"))
         e = dict(self.env)
         w = dict((k, v) for k, v, _ in runmod.shader_cache_words("PPSA00001", e, "/app0") if k)
         self.assertNotIn("KK_LIBCACHE_DIR", w)
@@ -1691,6 +1692,9 @@ class T(unittest.TestCase):
         w = dict((k, v) for k, v, _ in runmod.shader_cache_words("PPSA00001", e, "/app0") if k)
         self.assertEqual(w["KK_LIBCACHE_DIR"], c.dir + "/kk-libcache")
         self.assertEqual(w["KYTY_PIPELINE_LIST"], "0")
+        self.put_cache_row("cache\tkind=journal")
+        w = dict((k, v) for k, v, _ in runmod.shader_cache_words("PPSA00001", e, "/app0") if k)
+        self.assertNotIn("KK_LIBCACHE_DIR", w)
 
 
 if __name__ == "__main__":
