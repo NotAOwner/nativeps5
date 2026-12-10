@@ -1,0 +1,56 @@
+# PPSA19461 (PS5, Unity IL2CPP player, AGC graphics). Schema: games/schema.tsv. Bring-up only (pass 1, 2026-12-10, box 3): nothing is validated.
+# key<TAB>value, comments on their own lines. No game data: identifiers, counts and switches only.
+# Translator profile: ps5recomp profiles/PPSA19461.json (base: profiles/engines/unity-ps5.json; -allow-unsupported -cet-nop -mwaitx-pause).
+# `nps5 run` starts nps5-title directly, so the engine base's env words are repeated as rows here (as PPSA28997). Bring-up switches
+# live here, default off for every other title.
+
+# ---- Identity ----
+title_id	PPSA19461
+name	SHINOBI: Art of Vengeance
+engine	Unity (PS5 player, IL2CPP: the game code is a translated companion module); Wwise audio (AkSoundEngine plugin)
+graphics	AGC
+build	01.200.000	eboot=168c43855e1eb1df	canon=de245a0a0346bf93	size=32584169	sdk=0x0	fake-signed SELF in a debug package
+package	01.200.000
+stage	S0
+
+# ---- Back end ----
+gpu	kyty
+preset	titles/kyty-preset.env
+window	1920x1080
+# the guest direct-memory pool of every bring-up run (as PPSA28997)
+direct_mem_mib	13824
+gpu_profile_ban	on
+
+# ---- Timing / run limits ----
+run_secs	default=150	max=180
+# bring-up: the boot shows black for a long time (shi_b1: EARLY_BLACK at ~65 s while the title still ran); stop on black only late
+blank_fail_s	150
+stall_fail_s	170
+# no shipped list yet (Unity loads shaders at run time): one stable per-player cache dir the title fills while it is played
+cache	kind=journal
+
+# ---- Environment words (the Unity engine base, as PPSA28997; see work/bringup/unity-ps5.md for each one's cause) ----
+env	NPS5_VQ_RESERVED_UNCOMMITTED=1	-	Unity's virtual-memory commit reads VirtualQuery isCommitted on reserved ranges (without it the first heap touch faults)
+env	NPS5_UNRESOLVED_RET0=1	-	bring-up: an import nobody implements returns 0 (and is reported) instead of aborting (PSN C++ imports, online paths)
+env	NPS5_VFS_DEVLOG=1	-	mounts the dev-kit devlog volume for the Unity player log
+env	NPS5_KYTY_PROGRESS_VERDICT=1	-	the gfx worker's per-frame descriptor page is not treated as a stall
+env	NPS5_SAVEDATA_PREPARE_RW=1	-	the transactional save mounts RDONLY then prepares to write
+env	NPS5_PRX_ENTRY_ARGS=1	-	a PRX entry gets (argc, argv, NULL)
+env	NPS5_UMTX_OP=1	-	_umtx_op
+env	NPS5_PTHREAD_ATTR_REAL=1	-	real pthread attributes (IL2CPP GC stack roots)
+env	NPS5_AVPLAYER_UNITY=1	-	Unity VideoPlayer on libSceAvPlayer
+env	NPS5_ACM_CONTEXT_OK=1	-	sceAcm contexts succeed (audio engine output)
+env	NPS5_NET_SOCKOPT_MAP=1	-	sceNetSetsockopt maps SCE options
+env	NPS5_NP_WEBAPI_INIT_OK=1	-	the offline CppWebApi::Common::initialize stub reported NOT_SIGNED_IN (0x80552907) and the boot sat on a black loop (shi_b1); with it the warning, the logos, the title and the main menu come up (shi_b3; the PPSA28997 switch)
+env	NPS5_AJM_INIT_ANY_RESERVED=1	-	sceAjmInitialize gets a nonzero first argument (0x300000000): refused, Wwise registered one codec, then unregistered and finalized AJM (shi_b5); accepted with the two rows below: codecs 1/24/14 registered, AudioOut2 context + 8-ch port + pushes (shi_b6; as PPSA34056)
+env	NPS5_AJM_OPUS=1	-	AJM codec 24 (Opus) decodes through libopus (dlopen only when on): the Wwise sound banks are Opus; shi_b6: Opus jobs decode, 0 errors
+env	NPS5_HLE2612=1	-	the 12-26 HLE ports (AJM batch builders) answer as ported instead of the unbound 0 that NPS5_UNRESOLVED_RET0 titles keep: the Wwise decode batches are built (shi_b6; as PPSA34056)
+env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
+env	NPS5_WINDOW_TITLE_NAME=SHINOBI	-	window title label
+env	NPS5_GPU=kyty	gpu=kyty	back end selector word
+env	ASTROHYBRID_CACHE_TITLE_ID=PPSA19461	gpu=kyty	cache id for the per-player pipeline journal
+env	KK_COMPILE_STATS=10	gpu=kyty	diagnostics: a "[kk-archive] stats" line every 10 s while the driver counters change (as the other titles)
+env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the newest GPU family (as every Kyty title)
+env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty	footprint guard at the project default; never raised
+env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of counter-heap timestamps (refused by the env_forbidden row below)
+env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac

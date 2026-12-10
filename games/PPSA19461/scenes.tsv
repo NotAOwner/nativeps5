@@ -1,0 +1,5 @@
+# name, args, pad, until, secs, save, description. See games/README.md. Pad: `-`, a file in pad/, or an inline `ms:action;...` script.
+boot	-	-	time:150	150	new	Boot with no input (bring-up)
+play	-	pad/cross3s.vpad	time:165	170	new	Boot with Cross taps (press-start screens and menus; bring-up)
+skipprobe	-	pad/skipprobe.vpad	time:170	175	new	Bring-up probe: menus, then Options + held Cross through the cinematic, then walk right with attacks
+ingame	-	pad/ingame.vpad	time:170	175	new	Menus, the save slot, Circle held to skip cinematics and dialogue, then walk right with attacks and jumps (bring-up)
