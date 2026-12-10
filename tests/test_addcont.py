@@ -162,6 +162,37 @@ class Discover(unittest.TestCase):
         with self.assertRaises(ValueError):
             ac.split_args(["build", "g.pkg", "--dlc"])
 
+    def test_damaged_sfo_is_left_out_not_fatal(self):
+        bad = bytearray(sfo({"CATEGORY": "ac", "CONTENT_ID": "UP0000-PPSA00001_00-ADDOND0000000004"}))
+        for i in range(20 + 16, len(bad)):                      # no key terminator left: index() raises ValueError
+            if bad[i] == 0:
+                bad[i] = 0x41
+        h = cnt("UP0000-PPSA00001_00-ADDOND0000000004", [(0x1000, 0, bytes(bad))])
+        put(os.path.join(self.dlc, "d.pkg"), h)
+        e, notes = ac.discover(self.dlc, "PPSA00001")
+        self.assertEqual([x["label"] for x in e], ["ADDONA0000000001", "ADDONB0000000002"])
+        self.assertTrue(any(n.startswith("d.pkg: left out") for n in notes))
+
+    def test_manifest_file_removed_when_the_build_stops_early(self):
+        env = dict(os.environ, NPS5_GO_NPS5=os.path.join(self.root, "missing-go"))
+        orig_bfp = cli.build_from_package
+        cli.build_from_package = lambda argv, environ: None     # the package could not be made into a folder
+        self.addCleanup(setattr, cli, "build_from_package", orig_bfp)
+        env.pop("NPS5_DLC_DIR", None)
+        g = os.path.join(self.root, "folder3"); os.makedirs(os.path.join(g, "sce_sys"))
+        with open(os.path.join(g, "sce_sys", "param.json"), "w") as f:
+            json.dump({"titleId": "PPSA00001", "applicationCategoryType": 0}, f)
+        shutil.copytree(self.dlc, os.path.join(g, "DLC"))
+        tmpd = tempfile.mkdtemp(prefix="addcont_tmp.")
+        self.addCleanup(shutil.rmtree, tmpd, True)
+        tempfile.tempdir = tmpd
+        try:
+            rc = cli.main(["build", g], env)
+        finally:
+            tempfile.tempdir = None
+        self.assertEqual(rc, 2)
+        self.assertEqual(os.listdir(tmpd), [])
+
     def test_cli_hands_the_manifest_to_the_go_build(self):
         """scripts/nps5 build: the Go build sees NPS5_ADDCONT_FILE (the manifest) and not the --dlc option; the file is gone afterwards."""
         fake = os.path.join(self.root, "fake-go-nps5")

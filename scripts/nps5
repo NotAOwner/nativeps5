@@ -112,18 +112,22 @@ def main(argv, environ=None):
             print("nps5 build: %s" % e, file=sys.stderr); return 2
         if addcont_file:
             environ["NPS5_ADDCONT_FILE"] = addcont_file
-        argv = build_from_package(argv, environ)
-        if argv is None:
-            return 2
-        unity_codestore_step(argv[1], pkg_src, environ)
-    cmd, cwd = go_command(environ, argv)
-    if cwd is None and environ.get("NPS5_GO_NPS5") is None and not os.path.exists(cmd[0]):
-        print("nps5: no Go nps5 found (build ps5recomp, or set NPS5_GO_NPS5)", file=sys.stderr); return 2
-    try:
+    try:     # the temporary manifest goes away on every exit path (early returns included)
+        if argv[0] == "build" and len(argv) > 1:
+            argv = build_from_package(argv, environ)
+            if argv is None:
+                return 2
+            unity_codestore_step(argv[1], pkg_src, environ)
+        cmd, cwd = go_command(environ, argv)
+        if cwd is None and environ.get("NPS5_GO_NPS5") is None and not os.path.exists(cmd[0]):
+            print("nps5: no Go nps5 found (build ps5recomp, or set NPS5_GO_NPS5)", file=sys.stderr); return 2
         return subprocess.call(cmd, cwd=cwd, env=environ)
     finally:
         if addcont_file:
-            os.remove(addcont_file)
+            try:
+                os.remove(addcont_file)
+            except OSError:
+                pass
 
 
 if __name__ == "__main__":

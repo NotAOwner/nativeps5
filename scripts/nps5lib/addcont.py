@@ -168,7 +168,7 @@ def discover(dlc_dir, title_id=None):
             info = package_info(p)
         except NotAddon as e:
             notes.append("%s: left out (%s)" % (name, e)); continue
-        except (OSError, struct.error) as e:
+        except (OSError, struct.error, ValueError) as e:   # ValueError: a damaged param.sfo (unterminated key) must not abort the build
             notes.append("%s: left out (unreadable: %s)" % (name, e)); continue
         if title_id and info["title_id"] != title_id:
             notes.append("%s: left out (an add-on of %s, the game is %s)" % (name, info["title_id"], title_id)); continue
