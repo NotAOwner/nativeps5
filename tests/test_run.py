@@ -245,6 +245,31 @@ class T(unittest.TestCase):
         self.assertEqual(self.plan(["--bin", "/y"]).sel["path"], "/y")
         self.assertEqual(self.plan(["--patch", "a"]).sel["patches"], "a")
 
+    # ---- add-ons (DLC): the manifest kept beside the build reaches a binary that is not inside the .app
+    def _kept(self):
+        b = os.path.join(self.env["NPS5_SCRATCH"], "build", "PPSA00001"); os.makedirs(b)
+        m = os.path.join(b, "addcont.tsv"); open(m, "w").write("# nps5addcont/1\nA\tUP0000-PPSA00001_00-AAAAAAAAAAAAAAAA\t0\t4\n")
+        return m
+
+    def test_addcont_manifest_passed_when_build_kept_one(self):
+        m = self._kept()
+        p = self.plan([]); self.assertEqual(p.env["NPS5_ADDCONT_MANIFEST"], m)
+        self.assertEqual(self.plan(["--bin", "/y/native"]).env["NPS5_ADDCONT_MANIFEST"], m)
+
+    def test_addcont_caller_value_and_no_dlc(self):
+        m = self._kept()
+        self.assertEqual(self.plan([], env={"NPS5_ADDCONT_MANIFEST": "/mine.tsv"}).env.get("NPS5_ADDCONT_MANIFEST"), None)   # the caller's own value passes through the process env
+        self.assertEqual(self.plan(["--env", "NPS5_ADDCONT_MANIFEST=/mine.tsv"]).env["NPS5_ADDCONT_MANIFEST"], "/mine.tsv")
+        self.assertEqual(self.plan(["--no-dlc"]).env["NPS5_ADDCONT_MANIFEST"], "off")
+
+    def test_addcont_untouched_without_manifest_and_for_app_binary(self):
+        self.assertNotIn("NPS5_ADDCONT_MANIFEST", self.plan([]).env)                    # title without add-ons: env unchanged
+        m = self._kept()
+        res = os.path.join(self.d, "T.app", "Contents", "Resources"); os.makedirs(res); os.makedirs(os.path.join(self.d, "T.app", "Contents", "MacOS"))
+        open(os.path.join(res, "addcont.tsv"), "w").write("x")
+        exe = os.path.join(self.d, "T.app", "Contents", "MacOS", "nps5-title")
+        self.assertNotIn("NPS5_ADDCONT_MANIFEST", self.plan(["--bin", exe]).env)        # the app finds its own manifest
+
     def test_env_advised_warns_once_and_does_not_refuse(self):
         # ue5fix2 n-n2: an advised file (Cronos cvar list) that is missing is a warning, never exit 78; a present one is made absolute
         open(os.path.join(self.d, "games", "PPSA00001", "game.tsv"), "a").write("env_advised\tNEED_LIST\tmade from your own eboot\n")

@@ -16,7 +16,7 @@ the title's entitlement queries from it (sceNpEntitlementAccessGetAddcontEntitle
 each add-on is reported entitled as an additional license whose package is installed (package type PSAL 3, download status
 INSTALLED 4). An add-on's own data (an encrypted image in these packages) is not used: a title that mounts add-on data gets NOT_FOUND.
 """
-import json, os, re, struct, tempfile
+import json, os, re, shutil, struct, tempfile
 
 FORMAT = "nps5addcont/1"
 FIH, CNT = b"\x7fFIH", b"\x7fCNT"
@@ -237,3 +237,51 @@ def build_step(src, opt, environ, log=print):
     with os.fdopen(fd, "w") as f:
         f.write(manifest_text(entries))
     return path
+
+
+# ---- the manifest beside the build, for runs that do not start the .app's own binary --------------------------------------------
+# The runtime finds the manifest at <executable>/../Resources/addcont.tsv, or at NPS5_ADDCONT_MANIFEST (a file, or "off"). `nps5 run <id>`
+# without --bin starts the build directory's native binary, which is not inside the .app: so `nps5 build` keeps a copy of the manifest
+# at <scratch>/build/<id>/addcont.tsv and `nps5 run` passes it as NPS5_ADDCONT_MANIFEST (never over a value the caller set).
+MANIFEST_NAME = "addcont.tsv"
+
+
+def build_copy_path(scratch, title_id, root=None):
+    return os.path.join(root or os.path.join(scratch, "build", title_id), MANIFEST_NAME)
+
+
+def keep_build_copy(manifest, src, environ, log=print):
+    """After a successful `nps5 build <src>`: copy the manifest (a temp file path, or None = no add-ons this build) to the title's
+    build directory; with None a copy of an earlier build is removed (the build without add-ons must not keep entitling them)."""
+    scratch, tid = environ.get("NPS5_SCRATCH"), game_title_id(src)
+    if not scratch or not tid:
+        return None
+    dest = build_copy_path(scratch, tid)
+    try:
+        if manifest:
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(manifest, dest + ".tmp"); os.replace(dest + ".tmp", dest)
+            return dest
+        if os.path.isfile(dest):
+            os.remove(dest)
+    except OSError as e:
+        log("nps5 build: add-on manifest copy for `nps5 run` not kept: %s" % (e.strerror or e))
+    return None
+
+
+def run_manifest(title_id, scratch, bin_path, env_value, no_dlc=False, root=None):
+    """For `nps5 run`: -> (value or None, note or None). value is what NPS5_ADDCONT_MANIFEST should be set to, None = leave the
+    environment alone. env_value = the variable as the caller/titles/profile already set it (any value wins; --no-dlc turns it off)."""
+    if no_dlc:
+        return "off", "add-ons off (--no-dlc)"
+    if env_value:
+        return None, None
+    if bin_path:       # the .app's own binary finds its manifest itself
+        res = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(bin_path))), "Resources", MANIFEST_NAME)
+        if os.path.basename(os.path.dirname(os.path.abspath(bin_path))) == "MacOS" and os.path.isfile(res):
+            return None, None
+    cand = build_copy_path(scratch or "", title_id, root)
+    if scratch or root:
+        if os.path.isfile(cand):
+            return cand, "add-ons: manifest of the build %s" % cand
+    return None, None

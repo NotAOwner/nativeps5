@@ -121,7 +121,13 @@ def main(argv, environ=None):
         cmd, cwd = go_command(environ, argv)
         if cwd is None and environ.get("NPS5_GO_NPS5") is None and not os.path.exists(cmd[0]):
             print("nps5: no Go nps5 found (build ps5recomp, or set NPS5_GO_NPS5)", file=sys.stderr); return 2
-        return subprocess.call(cmd, cwd=cwd, env=environ)
+        rc = subprocess.call(cmd, cwd=cwd, env=environ)
+        if rc == 0 and argv[0] == "build" and len(argv) > 1:
+            # the manifest also stays beside the build, for `nps5 run` of a binary that is not inside the .app (addcont.run_manifest)
+            kept = ac.keep_build_copy(addcont_file, pkg_src, environ, log=lambda m: print(m, file=sys.stderr))
+            if kept:
+                print("nps5 build: add-on manifest kept for `nps5 run`: %s" % kept, file=sys.stderr)
+        return rc
     finally:
         if addcont_file:
             try:

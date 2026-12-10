@@ -204,10 +204,13 @@ class Discover(unittest.TestCase):
         g = os.path.join(self.root, "folder2"); os.makedirs(os.path.join(g, "sce_sys"))
         with open(os.path.join(g, "sce_sys", "param.json"), "w") as f:
             json.dump({"titleId": "PPSA00001", "applicationCategoryType": 0}, f)
-        env = dict(os.environ, NPS5_GO_NPS5=fake)
+        env = dict(os.environ, NPS5_GO_NPS5=fake, NPS5_SCRATCH=os.path.join(self.root, "scratch"))
         env.pop("NPS5_DLC_DIR", None)
+        kept = os.path.join(self.root, "scratch", "build", "PPSA00001", "addcont.tsv")
         rc = cli.main(["build", g, "--dlc", self.dlc, "-j", "2"], env)
         self.assertEqual(rc, 0)
+        with open(kept) as f:                                           # the copy `nps5 run` passes as NPS5_ADDCONT_MANIFEST
+            self.assertIn("ADDONB0000000002", f.read())
         with open(out) as f:
             seen = json.load(f)
         self.assertEqual(seen["argv"], ["build", g, "-j", "2"])
@@ -216,6 +219,7 @@ class Discover(unittest.TestCase):
         rc = cli.main(["build", g, "-j", "2"], env)                     # no DLC folder in the game folder: no manifest
         with open(out) as f:
             self.assertIsNone(json.load(f)["text"])
+        self.assertFalse(os.path.exists(kept))                          # a build without add-ons drops the old copy
         self.assertEqual(cli.main(["build", g, "--dlc", os.path.join(self.root, "nope")], env), 2)
 
 

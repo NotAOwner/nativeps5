@@ -3,7 +3,7 @@
 
   nps5 run <id> [--scene NAME] [--until SPEC[+N]] [--secs N] [--class func|perf] [--tag T]
                [--gpu kyty|anyps5] [--bin PATH] [--patch NAMES] [--arm LABEL:KEY=VAL,...]
-               [--env KEY=VAL]... [--workdir NAME] [--save NAME] [--scenery full|reduced|minimal|balanced|performance|custom:<cat>[+<cat>]] [--scenery-keys on|off] [--flowers on|off] [--play] [--dry-run]
+               [--env KEY=VAL]... [--workdir NAME] [--save NAME] [--scenery full|reduced|minimal|balanced|performance|custom:<cat>[+<cat>]] [--scenery-keys on|off] [--flowers on|off] [--play] [--no-dlc] [--dry-run]
 
 Environment, lowest to highest: safety base < profile (games/<id>/game.tsv: preset, rows, schema keys, scene rows)
 < titles/<id>.env ENV < scene pad < --arm < --env. The final set is then checked (env_forbidden, GPU profiling
@@ -19,6 +19,8 @@ is entered again, the instant draw skip (profile `drawskip` rows) on the next fr
 --flowers off  (NPS5_FLOWERS=off; default on; Kyty only) no flowers: the profile's flowers-only `drawskip` rows skip those draws from the
 first frame (no keys needed; with --scenery-keys on the keys start with 6 off). Less GPU work on weaker or 16 GB Macs; titles without such rows
 start unchanged with one warning.
+--no-dlc  the title sees no add-ons (DLC) this run, though the build kept a manifest (NPS5_ADDCONT_MANIFEST=off); without it the manifest
+        `nps5 build` kept beside the build is passed unless NPS5_ADDCONT_MANIFEST is already set (nps5lib/addcont.py)
 --play  a person playing at the keyboard, not a test: sound on, no --until target and no early stop by the watcher, up
 to 7200 s (the default) without NPS5_RUN_REASON. Every other safety rule stays. Not for scripts or agents: the 180 s cap
 is what bounds an unattended run.
@@ -88,6 +90,11 @@ def _scenery():
 
 def _pkgsource():
     spec = importlib.util.spec_from_file_location("nps5_pkgsource", os.path.join(HERE, "pkgsource.py"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+
+
+def _addcont():
+    spec = importlib.util.spec_from_file_location("nps5_addcont", os.path.join(HERE, "addcont.py"))
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 
 
@@ -870,6 +877,13 @@ def compose(tid, opts, environ=None, g=None):
     plan.args = [w for w in shlex.split((row or {}).get("args", "") if (row or {}).get("args", "-") != "-" else "") if not w.startswith("env:")]
     plan.sel = select_binary(g, p, titles, arm, opts.get("bin"), opts.get("patch"), environ)
     plan.environ = environ
+    # 6. add-ons (DLC): the manifest `nps5 build` kept beside the build, for a binary that is not inside the .app (scripts/nps5lib/addcont.py)
+    ac = _addcont()
+    val, note = ac.run_manifest(tid, environ.get("NPS5_SCRATCH"), plan.sel["path"], plan.env.get("NPS5_ADDCONT_MANIFEST") or environ.get("NPS5_ADDCONT_MANIFEST"),
+                                bool(opts.get("no_dlc")), titles.get("BIN_DIR"))
+    if val:
+        plan.put("NPS5_ADDCONT_MANIFEST", val, "addcont")
+        plan.warnings.append(note)
     return plan
 
 
@@ -1363,6 +1377,8 @@ def parse_args(argv):
             opts["dry"] = True
         elif a == "--play":
             opts["play"] = True
+        elif a in ("--no-dlc", "-no-dlc"):
+            opts["no_dlc"] = True
         elif a.startswith("--"):
             raise Refuse("unknown option %s" % a, 2)
         else:
