@@ -59,6 +59,20 @@ def build_from_package(argv, environ):
     return [argv[0], app0] + argv[2:]
 
 
+def unity_codestore_step(app0, pkg_src, environ):
+    """Build-time unpacking of the shaders of a Unity (PS5 player) title into its local code store (nps5lib/unitybuild.py). Never fails the build."""
+    try:
+        sys.path.insert(0, os.path.join(HERE, "nps5lib"))
+        ps, run = _load("pkgsource"), _load("run")
+        environ.update({k: v for k, v in run.machine_env(environ).items() if k.startswith("NPS5_")})
+        pkg = pkg_src if os.path.isfile(pkg_src) and ps.is_package(pkg_src) else None
+        helper = ps.find_helper(environ) if pkg else None
+        cache = os.path.join(os.path.dirname(app0.rstrip("/")), "pkgidx") if pkg else None
+        _load("unitybuild").step(app0, pkg, helper, cache, environ, log=lambda m: print(m, file=sys.stderr))
+    except Exception as e:          # an optimisation: the build goes on
+        print("nps5 build: Unity code store skipped (%s)" % (str(e) or type(e).__name__), file=sys.stderr)
+
+
 def main(argv, environ=None):
     environ = dict(os.environ if environ is None else environ)
     if not argv or argv[0] in ("-h", "--help"):
@@ -83,9 +97,11 @@ def main(argv, environ=None):
         sys.path.insert(0, os.path.join(HERE, "nps5lib"))
         return _load(argv[0]).main(argv[1:], environ)
     if argv[0] == "build" and len(argv) > 1:
+        pkg_src = argv[1]
         argv = build_from_package(argv, environ)
         if argv is None:
             return 2
+        unity_codestore_step(argv[1], pkg_src, environ)
     cmd, cwd = go_command(environ, argv)
     if cwd is None and environ.get("NPS5_GO_NPS5") is None and not os.path.exists(cmd[0]):
         print("nps5: no Go nps5 found (build ps5recomp, or set NPS5_GO_NPS5)", file=sys.stderr); return 2

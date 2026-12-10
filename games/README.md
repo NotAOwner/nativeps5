@@ -144,6 +144,13 @@ first start reads it (seconds, "PREPARING SHADERS X / T"), then compiles the lis
 `tools/ue5/ue5_locate_decoder.py <build>` finds the decoder row; `scripts/harvest_ue5.sh <title id> --game <app0> <cache dir>...`
 builds and verifies the list from play-session journals.
 
+**Unity (PS5 player) titles (`cache kind=kyplst dir=player code=unity app_ver=<x.y.z>`).** The shipped list holds `<runtime>` shaders (keys and
+hashes, no code). `nps5 build` reads the shaders out of your own game files (the package in place through nps5-pkgfsd, or the folder: UnityFS
+bundles, player data files and the executable; seconds) and writes the per-player code store `<scratch>/cache/<id>/<id>.codestore`
+(`nps5lib/unitybuild.py`, `nps5lib/unitycode/`); `nps5 cache prepare` and a first start copy it into the cache dir when it is missing, and
+`nps5 run` / `prepare` pass `KYTY_PIPELINE_LIST_CODE_STORE`. The store is game-derived and never leaves your Mac. A prepare keeps your own
+journals and replays them. `NPS5_UNITY_CODESTORE=0` (environment or a profile `env` row) turns the build-time step off.
+
 **How to use a list.** `scripts/nps5 cache prepare <title id>` (`scripts/prepare-pipelines.sh <title id>` is the
 same call) starts the title once in prepare mode: every
 permutation and pipeline is built through KosmicKrisp from your own dump, and the process exits before the game

@@ -673,6 +673,27 @@ class T(unittest.TestCase):
             self.assertIn(w, cmd)
         self.assertIn("KYTY_PIPELINE_LIST_EXE", cmd)
 
+    def test_unity_prepare_keeps_the_players_journals_and_builds_the_store_before_each_pass(self):
+        # a prepare of a code=unity title replays the player's journals (pipelines the shipped list lacks) and never wipes them
+        sys.path.insert(0, HERE)
+        import test_unitycode as tu
+        tu.game_files(os.path.join(self.tmp, "app0"))
+        self.set_cache_row(self.UNITYROW)
+        c = self.ctx(); os.makedirs(c.dir)
+        keep = ["PPSA00001.pipelines.journal", "PPSA00001.shaders.journal"]
+        for f in keep + ["stale.bin"]: open(os.path.join(c.dir, f), "w").write(f)
+        calls, stores = [], []
+        def runner(cmd, env=None, capture=False):
+            if capture: return 0, "  shaders 1\n  permutations 2, pipelines 3\n"
+            calls.append(cmd); stores.append(os.path.isfile(cache.unity_store_path(c))); return 0
+        rc, out, err = self.run_main(["prepare", "PPSA00001"], runner)
+        self.assertEqual(rc, 0, err)
+        for f in keep: self.assertEqual(open(os.path.join(c.dir, f)).read(), f, f)
+        self.assertFalse(os.path.exists(os.path.join(c.dir, "stale.bin")))
+        self.assertTrue(stores and all(stores), stores)                                  # the store is in place whenever a pass starts
+        self.assertIn("KYTY_PIPELINE_LIST_CODE_STORE=" + c.dir + "/PPSA00001.codestore", " ".join(calls[0]))
+        self.assertIn("KYTY_PIPELINE_JOURNAL_FORCE=1", " ".join(calls[0]))              # the kept journal's records are rebuilt, known or not
+
     def test_prepare_console_text_lands_in_the_run_dir(self):
         # v1.4.6 gate input: shadergate prepare <run dir> needs the "Metal shaders: ... match on this Mac" line, which only the console had
         c = self.ctx(); os.makedirs(c.dir)
@@ -1592,6 +1613,51 @@ class T(unittest.TestCase):
         keep = [l for l in open(gp).read().splitlines() if not l.startswith(("cache\t", "ue5\t"))]
         open(gp, "w").write("\n".join(keep + ["cache\tkind=kyplst\tdir=player\tcode=ue5\tapp_ver=01.001.000"]) + "\n")
         c = self.ctx(); self.assertIn("code=ue5", c.p.one("cache")); self.assertIsNone(cache.ue5_row(c.p)); self.assertEqual(cache.ue5_words(c), [])
+
+    # ---- code=unity (shaders unpacked from the player's own game files into a per-player code store)
+    UNITYROW = "cache\tkind=kyplst\tdir=player\tcode=unity\tapp_ver=01.001.000"
+
+    def test_unity_row_words_reach_prepare_and_launch_only_for_unity_titles(self):
+        plain = self.ctx(); self.assertFalse(cache.unity_row(plain.p)); self.assertEqual(cache.unity_words(plain), [])
+        self.assertNotIn("KYTY_PIPELINE_LIST_CODE_STORE", dict(cache.launch_words(plain, "/app0")))
+        self.set_cache_row(self.UNITYROW); c = self.ctx()
+        self.assertTrue(cache.unity_row(c.p)); self.assertEqual(c.dir, os.path.join(self.env["NPS5_SCRATCH"], "cache", "PPSA00001", "kyty-player"))
+        want = c.dir + "/PPSA00001.codestore"
+        for words in (cache.prepare_words(c, "/app0"), cache.launch_words(c, "/app0")):
+            w = dict(words)
+            self.assertEqual(w["KYTY_PIPELINE_LIST_CODE_STORE"], want)
+            self.assertNotIn("KYTY_UE5_DECODER", w); self.assertNotIn("KYTY_LAUNCH_WAIT_BEFORE_ENTRY", w); self.assertNotIn("KYTY_REFUSED_PROGRAMS", w)
+        self.assertEqual(cache.unity_master_path(c), os.path.join(c.root, "PPSA00001.codestore"))
+
+    def test_ensure_code_store_reads_the_game_folder_once_and_survives_a_wipe(self):
+        sys.path.insert(0, HERE)
+        import test_unitycode as tu
+        game_files = tu.game_files
+        game_files(os.path.join(self.tmp, "app0"))
+        self.assertIsNone(cache.ensure_code_store(self.ctx()))                       # not a unity title: nothing to do
+        self.set_cache_row(self.UNITYROW); c = self.ctx(); logs = []
+        self.assertEqual(cache.ensure_code_store(c, log=logs.append), "built")
+        self.assertTrue(os.path.isfile(cache.unity_store_path(c))); self.assertTrue(os.path.isfile(cache.unity_master_path(c)))
+        self.assertEqual(cache.ensure_code_store(c, log=logs.append), "kept")
+        shutil.rmtree(c.dir)                                                         # a prepare wipes the dir: the copy comes back from the master
+        shutil.rmtree(os.path.join(self.tmp, "app0", "Media"))                       # (the game files are not read again)
+        self.assertEqual(cache.ensure_code_store(c, log=logs.append), "kept")
+        self.assertTrue(os.path.isfile(cache.unity_store_path(c)))
+
+    def test_ensure_code_store_without_shaders_is_a_cache_error(self):
+        self.set_cache_row(self.UNITYROW); c = self.ctx()
+        with self.assertRaises(cache.CacheError):
+            cache.ensure_code_store(c, log=lambda m: None)
+
+    def test_journal_start_uses_the_library_cache_once_it_has_libraries(self):
+        self.set_cache_row("cache\tkind=journal"); c = self.ctx(kinds=("kyplst", "journal"))
+        e = dict(self.env)
+        w = dict((k, v) for k, v, _ in runmod.shader_cache_words("PPSA00001", e, "/app0") if k)
+        self.assertNotIn("KK_LIBCACHE_DIR", w)
+        os.makedirs(os.path.join(c.dir, "kk-libcache", "lib"))
+        w = dict((k, v) for k, v, _ in runmod.shader_cache_words("PPSA00001", e, "/app0") if k)
+        self.assertEqual(w["KK_LIBCACHE_DIR"], c.dir + "/kk-libcache")
+        self.assertEqual(w["KYTY_PIPELINE_LIST"], "0")
 
 
 if __name__ == "__main__":

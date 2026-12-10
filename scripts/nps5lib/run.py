@@ -944,13 +944,18 @@ def shader_cache_words(tid, environ, app0, adopt=True):
         if cx.kind == "journal" or (cachemod.ue5_row(cx.p) and not os.path.isfile(cx.list_path)):   # code=ue5 without its list yet = the journal cache
             fresh = not os.path.isdir(cx.dir) or not os.listdir(cx.dir)
             os.makedirs(cx.dir, exist_ok=True)
-            out = [(k, v, None) for k, v in cachemod.cache_env(tid, cx.dir, cx.metal, with_libcache=False, environ=environ) + cachemod.journal_words(cx)]
+            out = [(k, v, None) for k, v in cachemod.cache_env(tid, cx.dir, cx.metal, with_libcache=os.path.isdir(os.path.join(cx.dir, "kk-libcache", "lib")), environ=environ) + cachemod.journal_words(cx)]
             if fresh:
                 out.append((None, None, "first session: shaders compile while you play; later sessions start from this cache (%s)" % cx.dir))
             return out
         if not os.path.isfile(cx.list_path):
             return []
         stable_notes = cachemod.prepare_stable_dir(cx) if cx.stable_dir and adopt else []   # cachekey: adopt a sibling / STACK.txt (never in a dry run)
+        if adopt and cachemod.unity_row(cx.p):      # code=unity: the list's runtime shaders need the player's code store (made from the game files, seconds)
+            try:
+                cachemod.ensure_code_store(cx, log=stable_notes.append)
+            except cachemod.CacheError as e:
+                stable_notes.append("WARNING: %s: the list's runtime shaders stay unresolved and the list is ignored this start" % e)
         # metalstale 2026-11-27: rows made for other lists / another GPU class are regenerated HERE, before the window opens (CPU only, progress
         # lines on stdout), never dropped: a start without our shaders and without KK_MSL_CANON_KEY changes KosmicKrisp's driver identity and
         # Kyty then sets the whole driver pipeline cache aside (~2,500 pipelines rebuilt). A failure is a loud warning, never a silent start.

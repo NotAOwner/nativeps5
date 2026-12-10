@@ -647,6 +647,8 @@ class Ppsa34056ProfileTests(unittest.TestCase):
                 continue
             text = open(os.path.join(game.REPO, "games", tid, "game.tsv")).read()
             for k in self.RIG:
+                if k == "KYTY_PACER" and tid == "PPSA19461":      # the frame pacer at 60 fps is that title's own default (USER 12-10)
+                    continue
                 if k not in shared:
                     self.assertNotIn("\tenv\t" + k + "=", "\t" + text.replace("\n", "\t"), "%s names %s" % (tid, k))
 

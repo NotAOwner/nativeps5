@@ -208,9 +208,9 @@ def v_cache(v, a):
         if k == "cap_mb" and not (val.isdigit() and 1024 <= int(val) <= 3584): return "cap_mb must be decimal, 1024..3584"
         if k == "app_ver" and not re.fullmatch(r"\d+(\.\d+)+", val): return "app_ver must look like 01.007.000"
         if k == "dir" and val != "player": return "dir must be player"
-        if k == "code" and val != "ue5": return "code must be ue5"
+        if k == "code" and val not in ("ue5", "unity"): return "code must be ue5 or unity"
         if k not in ("kind", "limit_mb", "cap_mb", "app_ver", "dir", "code"): return "unknown cache word %r" % k
-    if kv.get("code") and (kv.get("kind") != "kyplst" or kv.get("dir") != "player"): return "code=ue5 needs kind=kyplst and dir=player"
+    if kv.get("code") and (kv.get("kind") != "kyplst" or kv.get("dir") != "player"): return "code=ue5 / code=unity needs kind=kyplst and dir=player"
 def v_ue5(v, a):
     w = " ".join(v).split(); kv = dict(x.partition("=")[::2] for x in w)
     if len(kv) != len(w): return "duplicate word"
@@ -339,6 +339,7 @@ def check_profile(p, schema):
             E("game.tsv", None, "missing required key %r" % key)
     cw = (p.one("cache", "") or "").split()
     if "code=ue5" in cw and not p.one("ue5"): E("game.tsv", None, "cache code=ue5 needs a `ue5 decoder=<vaddr> fp=<fnv> abi=oodlelz14` row")
+    if "code=unity" in cw and not any(x.startswith("app_ver=") for x in cw): E("game.tsv", None, "cache code=unity needs app_ver=<version> (the code store is tied to one build)")
     if p.one("ue5") and "code=ue5" not in cw: E("game.tsv", None, "a `ue5` row needs `cache ... code=ue5`")
     if len(cw) != len(set(cw)): E("game.tsv", None, "cache row repeats a word")
     if "code=ue5" in cw:

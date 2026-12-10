@@ -2520,6 +2520,7 @@ NPS5_PREPARE_KEEP_PASS1	nativeps5	0 = cache prepare always runs a fresh second p
 NPS5_PREPARE_PREFAULT	nativeps5	prepfast S5: 1 = runs on a prepared cache pre-fault the archive segments (KK_PIPELINE_ARCHIVE_PREFAULT)	scripts/nps5lib/cache.py
 NPS5_PREPARE_RESUME	nativeps5	0 = cache prepare always starts clean; default: an interrupted prepare (prepare.state, same list + codegen fingerprint) is continued on the kept dir	scripts/nps5lib/prepstate.py
 NPS5_PREPARE_SAVE_JOURNALS	nativeps5		scripts/nps5lib/cache.py
+NPS5_UNITY_CODESTORE	nativeps5		scripts/nps5lib/unitybuild.py
 NPS5_PREPARE_STABLE_KEYS	nativeps5	prepfast S3: 1 = archive stamp, library key and cache key follow kosmickrisp/ARCHIVE_EPOCH, not the KosmicKrisp commit	scripts/nps5lib/cache.py
 NPS5_PROFILES	ps5recomp		pkg/pack/profile.go
 NPS5_PRX_ENTRY_ARGS	ps5recomp		pkg/runtime/modules/libkernel/ps4_sysmodule.c

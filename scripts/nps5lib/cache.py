@@ -287,7 +287,7 @@ def compile_jobs(environ):
 
 def prepare_words(ctx, app0):
     o = cache_opts(ctx.p)
-    ue5 = ue5_words(ctx)        # code=ue5: extract at guest_ready, compile, exit (the eboot is still passed: the list may hold a few executable shaders)
+    ue5 = ue5_words(ctx) + unity_words(ctx)   # code=ue5: extract at guest_ready, compile, exit (the eboot is still passed: the list may hold a few executable shaders); code=unity: the code store
     exe = [("KYTY_PIPELINE_LIST_EXE", os.path.join(app0, "eboot.bin"))]   # a code=ue5 list can still hold executable shaders (SAROS: 41); without the eboot Kyty ignores the whole list
     return [("KYTY_PIPELINE_LIST", ctx.list_path), ("KYTY_PIPELINE_LIST_PREPARE", "1"),
             ("KYTY_PIPELINE_LIST_APP_VER", o.get("app_ver", ""))] + exe + ue5 + [
@@ -320,13 +320,54 @@ def ue5_words(ctx):
             ("KYTY_REFUSED_PROGRAMS", "1")]             # refused programs (<program cache>.refused): code=ue5 titles only, off in Kyty without the word (ASTRO never gets it)
 
 
+def unity_row(p):
+    """True for a `cache ... code=unity` title: its list's `<runtime>` shaders resolve from a per-player code store that nps5 builds from the
+    player's own game files (nps5lib/unitycode); Kyty needs only KYTY_PIPELINE_LIST_CODE_STORE (no decoder words)."""
+    return "code=unity" in (p.one("cache", "") or "").split()
+
+
+def unity_store_path(ctx):
+    return os.path.join(ctx.dir, ctx.tid + ".codestore")
+
+
+def unity_words(ctx):
+    return [("KYTY_PIPELINE_LIST_CODE_STORE", unity_store_path(ctx))] if unity_row(ctx.p) else []
+
+
+def game_source(ctx):
+    """The player's game files as a walk source (unitycode.sources): the package through the nps5-pkgfsd helper, else the folder (APP0)."""
+    from unitycode import sources
+    ps = runmod._pkgsource()
+    game = ps.detect(ctx.titles, ctx.environ, ctx.scratch)
+    words = dict(game["words"])
+    return sources.open_game(ps, game.get("pkg"), words.get("NPS5_PKGFSD"), words.get("NPS5_PKG_CACHE_DIR"), ctx.titles.get("APP0") or game.get("app0"))
+
+
+def unity_master_path(ctx):
+    """The title's code store outside the stack dirs (nps5 build writes it, a prepare wipes only the dir copy)."""
+    return os.path.join(ctx.root, ctx.tid + ".codestore")
+
+
+def ensure_code_store(ctx, force=False, log=print):
+    """code=unity: make sure the player's code store is there (a prepare wipes the cache dir; a first start has none). -> 'kept' | 'built' | None
+    (not a code=unity title). Raises CacheError when the game files give no code: without it the list's runtime shaders stay unresolved."""
+    if not unity_row(ctx.p):
+        return None
+    from unitycode import ensure
+    try:
+        return ensure.ensure_copy(unity_master_path(ctx), unity_store_path(ctx), ctx.tid, cache_opts(ctx.p).get("app_ver", ""),
+                                  lambda: game_source(ctx), force=force, log=log)
+    except (OSError, ValueError) as e:
+        raise CacheError("code store of %s: %s" % (ctx.tid, e), 1)
+
+
 def launch_words(ctx, app0):
     """The launch phase of a normal run on a prepared cache: every pipeline of the list (and of the player's own journal) is created
     again before the game starts, behind the loading card (KYTY_PIPELINE_REPLAY_ALL), together with the renderer's helper pipelines
     (KYTY_HELPER_PREWARM). On a prepared cache each one is a cache hit (about 3 s for 1,500 pipelines); whatever the caches lost since
     compiles there, not at its first draw."""
     o = cache_opts(ctx.p)
-    ue5 = ue5_words(ctx)                    # code=ue5: the eboot is still passed (a few executable shaders; the rest of the code comes from the game's shader library)
+    ue5 = ue5_words(ctx) + unity_words(ctx)  # code=ue5: the eboot is still passed (a few executable shaders; the rest of the code comes from the game's shader library); code=unity: the code store
     exe = [("KYTY_PIPELINE_LIST_EXE", os.path.join(app0, "eboot.bin"))]   # a code=ue5 list can still hold executable shaders (SAROS: 41); without the eboot Kyty ignores the whole list
     return [("KYTY_PIPELINE_LIST", ctx.list_path), ("KYTY_PIPELINE_LIST_APP_VER", o.get("app_ver", ""))] + exe + \
         [("KYTY_PIPELINE_REPLAY_ALL", "1"), ("KYTY_HELPER_PREWARM", "1"),
@@ -764,7 +805,7 @@ def cmd_share(ctx, o, runner):
     for i, d in enumerate(dirs):
         out = os.path.join(work, "j%d.kyplst" % i)
         xw = []
-        if ue5_row(ctx.p):     # code=ue5: nearly every journaled shader is runtime code, found only in the player's code store
+        if ue5_row(ctx.p) or unity_row(ctx.p):     # code=ue5 / code=unity: nearly every journaled shader is runtime code, found only in the player's code store
             store = next((q for q in (os.path.join(d, ctx.tid + ".codestore"), os.path.join(ctx.dir, ctx.tid + ".codestore")) if os.path.isfile(q)), "")
             xw = ["--runtime-code"] + (["--code-store", store] if store else [])
         rc, text = runner([tool, "export", "--out", out, "--game", app0, "--shaders", os.path.join(d, ctx.tid + ".shaders.journal"),
@@ -1414,7 +1455,7 @@ def _cmd_prepare(ctx, o, runner):
         # empty (rmdir): an interrupted prepare leaves the files in the keep dir and the next prepare restores them first (ue5fix2 n-n1).
         pkeep = ctx.dir + ".playerkeep"
         restore_playerkeep(ctx.dir, pkeep)
-        if ue5_row(ctx.p) and os.path.isdir(ctx.dir):
+        if (ue5_row(ctx.p) or unity_row(ctx.p)) and os.path.isdir(ctx.dir):    # code=unity keeps the player's journals too: they are the harvest input and the prepare replays them
             os.makedirs(pkeep)
             open(os.path.join(pkeep, PLAYERKEEP_MARK), "w").write("files moved out of %s by `nps5 cache prepare`; the next prepare restores them\n" % os.path.basename(ctx.dir))
             for f in os.listdir(ctx.dir):
@@ -1511,12 +1552,14 @@ def _cmd_prepare(ctx, o, runner):
     note = [""]
 
     def one_pass(label, cmd=cmd, which=None, force=False):
+        # code=unity: the code store lives in the cache dir that fresh_dir wipes before each pass; it is made again (seconds) when missing
+        ensure_code_store(ctx, log=lambda m: print("prepare: " + m, flush=True))
         # The window shows the loading card ("PREPARING SHADERS X / T") for the whole pass; the terminal gets the same count.
         print("prepare: %s: building the shader list; a window with the progress card is open, the game does not start" % label, flush=True)
         if note[0]:
             cmd = cmd + ["--env", "KYTY_PREPARE_CARD_NOTE=%s" % note[0]]
             note[0] = ""
-        if force:
+        if force or unity_row(ctx.p):     # code=unity keeps the player's journal through a prepare: every pass rebuilds its records, known or not
             cmd = cmd + ["--env", "%s=%s" % JOURNAL_FORCE]
         tail = ProgressTail(rd, label, on_line=progress(which) if which and resume_on else None); tail.start()
         try:
