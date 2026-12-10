@@ -117,6 +117,27 @@ class GameRun(unittest.TestCase):
         self.assertFalse(self.ok(game(extra="[kk-metallib] miss ab 1.0 ms (2562 B msl, hits 4 misses 1)")))
         self.assertFalse(self.ok(game(extra="Compute prewarm: 3 requested, 2 built and published (1 ms), 0 dropped (x), 1 failed; 0 requested")))
 
+    def test_library_split_slow_vs_os_cache(self):
+        # shiallstages 12-10: 21 libraries in 2 ms = texts an earlier run compiled live (no metallib yet), served by the OS Metal cache;
+        # still a FAIL (verdict unchanged), the info line names the split
+        a = game().split("\n")[2].replace("libraries 0 (0 slow, 0 ms)", "libraries 21 (3 slow, 40 ms)")
+        ok, lines = G.judge_game(game(arch=a))
+        self.assertFalse(ok)
+        split = [l for l in lines if "libraries from source:" in l]
+        self.assertEqual(len(split), 1, lines)
+        self.assertIn("3 slow", split[0])
+        self.assertIn("18 fast", split[0])
+        self.assertIn("40 ms in all", split[0])
+        self.assertIn("FAIL: 21 Metal libraries compiled from source (allowed 0)", "\n".join(lines))
+        # no libraries: no split line, PASS as before
+        ok, lines = G.judge_game(game())
+        self.assertTrue(ok)
+        self.assertFalse([l for l in lines if "libraries from source:" in l])
+        # an allowlisted library count keeps the split line but passes
+        ok, lines = G.judge_game(game(arch=a), {"game_libraries_compiled": (21, "test")})
+        self.assertTrue(ok, lines)
+        self.assertTrue([l for l in lines if "libraries from source:" in l])
+
     def test_launch_compute_prewarm_is_an_archive_load_not_a_compile(self):
         # v1.4.5 playtest: the launch replay requested and built 170 compute pipelines while KK compiled 0 (all archive hits)
         line = "Compute prewarm: 170 requested, 170 built and published (237.9 ms), 0 dropped (a dispatch built it first), 0 failed; 0 requested ahead"

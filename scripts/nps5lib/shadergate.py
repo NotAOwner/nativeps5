@@ -57,6 +57,7 @@ REPLAY_PROG = re.compile(r"Pipeline replay: (\d+)/(\d+) \(\d+%\): (\d+) built, (
 COMPUTE = re.compile(r"Compute prewarm: (\d+) requested, (\d+) built and published \([^)]*\), (\d+) dropped[^,]*, (\d+) failed")
 PREDICTED = re.compile(r"Pipeline replay: predicted rows \(list level [^)]*\): (\d+) queued, (\d+) built, (\d+) with modules not published, (\d+) failed, (\d+) beyond")
 ARCHIVE = re.compile(r"\[kk-archive\] stats \(([a-z]+)\): libraries (\d+) \(\d+ slow, \d+ ms\), pipelines archive-hit \d+ \(\d+ ms\) compiled (\d+) \(\d+ slow, \d+ ms\), pending (\d+)")
+LIB_SLOW = re.compile(r"\[kk-archive\] stats \([a-z]+\): libraries \d+ \((\d+) slow, (\d+) ms\)")
 PROGRESS = re.compile(r"KYTY_EVENT: prepare-progress .*?shaders=(\d+)/(\d+) pipelines=(\d+)/(\d+) compute=(\d+)/(\d+)")
 FAILED_TO_COMPILE = re.compile(r"(\d+) failed to compile")
 METALLIB = re.compile(r"\[kk-metallib\] .*hits (\d+) misses (\d+)\)")
@@ -312,6 +313,14 @@ def judge_game(text, allow=None, custom=None, gpu=None, route=None, release=Fals
         bad.append("no '[kk-archive] stats' line: cannot prove 0 live compiles")
     if libs > cap("game_libraries_compiled"):
         bad.append("%d Metal libraries compiled from source (allowed %d)" % (libs, cap("game_libraries_compiled")))
+    ls = LIB_SLOW.match(a.group(0)) if a and libs else None
+    if ls:
+        # shiallstages 12-10: a library KK compiled from source in an EARLIER run (a pipeline that run compiled live) has no metallib until
+        # `nps5 cache heal` / the next prepare builds the collected MSL; every later start compiles it from source again, served by the OS
+        # Metal cache in ~0.1 ms (KK counts > 5 ms as slow). Not a new shader of this route: the split says which is which.
+        slow, ms = int(ls.group(1)), int(ls.group(2))
+        info.append("libraries from source: %d slow (> 5 ms, real compiles), %d fast (OS Metal cache: texts an earlier run compiled live, "
+                    "no metallib yet: `nps5 cache heal` or the next prepare builds them), %d ms in all" % (slow, libs - slow, ms))
     if comp > cap("game_pipelines_compiled"):
         bad.append("%d pipelines compiled live (allowed %d)" % (comp, cap("game_pipelines_compiled")))
     ml = last(METALLIB, text)
