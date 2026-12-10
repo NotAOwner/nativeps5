@@ -1844,8 +1844,12 @@ KYTY_PROTECT_LOCK_SHARED	kyty		src/kernel/memory.cpp
 KYTY_PS_APPEND_LIVE_ELECTION	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_PS_FIELD_BITS	kyty	1 = pixel exports of field-aliased formats keep their bit layout (codegen; default off)	src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_PS_HELPER_ATOMICS_SKIP	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_PS_INPUT_STANDIN	kyty	<ps hash>:<slot>:<w0..w3>[@gate][,...] (32): a listed pixel program reads a host-only 1x1(x1) stand-in image of the binding's format, cleared to the words, instead of the image its T# names (default off; PPSA34056 profile, v1.5.2)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_PS_INPUT_STANDIN_GATE	kyty	<dir>: @<gate> entries of KYTY_PS_INPUT_STANDIN act only while <dir>/<gate> exists (diagnostic A/B, default off)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
+KYTY_PS_INPUT_STANDIN_ONLY	kyty	<hex address>: stand-ins act only on bindings whose T# base is that placeholder (default off; PPSA34056 profile, v1.5.2)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_PS_LIVE_EXEC	kyty		src/graphics/shader/recompiler/CodegenOptions.cpp
 KYTY_PS_PER_VERTEX	kyty	how pixel shaders read raw vertices of custom-interpolation parameters without per-vertex fragment inputs: `unpack` (canonical; vertex shader exports the unpacked fields), `gs` (generated geometry stage; correct, too much memory), `0` (interpolated packed bits = black triangles)	src/graphics/shader/recompiler/CodegenOptions.cpp
+KYTY_PS_STANDIN_CENSUS	kyty	diagnostic: <hex address>: one line per pixel program and slot whose read-only T# has that base (default off)	src/graphics/host_gpu/renderer/pipeline/descriptors.cpp
 KYTY_PS_UINT32_TARGETS	kyty	`1` integer (UINT and SINT) colour targets get a raw uint4 pixel output; set by the PPSA07631 profile	src/graphics/host_gpu/renderer/pipeline/pipelineCache.cpp
 KYTY_PUBLICATION_SNAPSHOT	kyty		src/graphics/host_gpu/renderer/cache/bufferCache.cpp
 KYTY_PUSH_CONSTANT_SHADOW	kyty		src/graphics/host_gpu/renderer/context.cpp

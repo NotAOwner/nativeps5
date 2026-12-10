@@ -581,6 +581,29 @@ class Ppsa34056ProfileTests(unittest.TestCase):
             self.assertNotIn("KYTY_STENCIL_SAME_PLANE", self.env(tid))
         self.assertNotEqual(self.env("PPSA07631").get("KYTY_METALFX_UE"), "fsr30")   # the other MetalFX title keeps its own adapter
 
+    def test_lit_particle_standin_rows(self):
+        # v1.5.2 (rydust 12-10): under -noraytracing the lit particle programs read their lighting volume from the black 3D default
+        # texture; the stand-in rows give those bindings a neutral value. Every entry is program:slot:4 words, the irradiance family
+        # (v,v,v,1) and the SH family (0,1/255,0,v) at v = 0.4, and the entries act only on that placeholder (_ONLY).
+        e = self.env()
+        self.assertEqual(e.get("KYTY_PS_INPUT_STANDIN_ONLY"), "4020002800")
+        items = e.get("KYTY_PS_INPUT_STANDIN", "").split(",")
+        self.assertEqual(len(items), 24)
+        self.assertLessEqual(len(items), 32)   # the Kyty list cap
+        seen = set()
+        for item in items:
+            f = item.split(":")
+            self.assertEqual(len(f), 6, item)
+            self.assertRegex(f[0], r"^[0-9a-f]{16}$")
+            self.assertNotIn((f[0], f[1]), seen)
+            seen.add((f[0], f[1]))
+            self.assertIn(f[2:], (["3ecccccd", "3ecccccd", "3ecccccd", "3f800000"],
+                                  ["00000000", "3b808081", "00000000", "3ecccccd"]), item)
+            self.assertNotIn("@", item)   # no gates in the shipped row
+        for tid in ("PPSA21567", "PPSA21564", "PPSA01325", "PPSA07631"):
+            self.assertNotIn("KYTY_PS_INPUT_STANDIN", self.env(tid))
+            self.assertNotIn("KYTY_PS_INPUT_STANDIN_ONLY", self.env(tid))
+
     def test_compile_stats_line_for_the_shader_gate(self):
         # shadergate proves 0 live compiles from the "[kk-archive] stats" line, which KosmicKrisp prints only with KK_COMPILE_STATS
         # (every other shipped title names it; the v1.5.1 player-path prepare gate failed without it)

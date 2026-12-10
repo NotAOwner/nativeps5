@@ -262,3 +262,15 @@ Secondary leads from these results (not yet tried or still open):
 3. Tried and failed on SAROS: `NPS5_KYTY_ALIAS_TRIM_MS=1000` (crash in a draw-preparation read through a trimmed alias view);
    `KYTY_FAULT_AHEAD_ADAPT=0 KYTY_FAULT_AHEAD_KB=16` (+3 ms, 2.4x the faults); `NPS5_AVPLAYER_VT=0` (not the memory cause).
 
+
+## rydust: black particles under a no-ray-tracing mode were a placeholder, not a format bug (2026-12-10, v1.5.2)
+
+1. A title run with its ray tracing off can still bind, in place of an input that only ray-traced passes write, the engine's
+   shared default texture (here a 1x1x1 black 3D texture). Programs that use that input as lighting then come out black (an
+   irradiance read) or NaN (an SH read normalised with rsqrt). Check with a draw dump of the program (`gpu-modified 0`, zero
+   texel) and with a frame census of what writes the image, before suspecting formats, caches or skipped draws.
+2. Do not fill the shared placeholder itself: other programs read it too (here a fog compute pass). Bind a stand-in per
+   listed program and slot instead (`KYTY_PS_INPUT_STANDIN`), limited to the placeholder's address
+   (`KYTY_PS_INPUT_STANDIN_ONLY`) so that a real input is never replaced. `KYTY_PS_STANDIN_CENSUS` lists who binds it.
+3. Pick the value in one run with gated windows (`KYTY_PS_INPUT_STANDIN_GATE`) against the console reference. On PPSA34056
+   0.05 / 0.2 / 0.6 gave dark brown, pale grey and white dust, so the row uses 0.4.
