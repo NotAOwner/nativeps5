@@ -65,4 +65,13 @@ cannot locate their code in the game files.
 - Online features: about 1,500 unresolved `sce::Np::CppWebApi` imports from `PSN.prx` (`NPS5_UNRESOLVED_RET0`); a few `sceUlt` (user-level
   thread) mutex and runtime calls also answer 0 (about ten calls per start).
 - The story cinematic before the first stage is not skipped by Cross or Options (dialogue says "Hold Circle to skip").
-- Not checked: a real controller, audio by ear, later stages, the world map.
+- Scripted play: `--scene ingame5` gets past the stage-1 double-jump tutorial (the jump needs the button held about 450-600 ms, "Hold X to
+  jump higher", then a second press in the air), through the combo-tutorial card and into the next scene (a short cutscene with
+  dialogue), 150 s into the run. Input scripts must keep presses over about 150 ms (the game polls its input, as the menus do).
+- Not checked: a real controller, audio by ear, anything after the stage-1 cutscene.
+
+## Play it (laptop)
+
+`nps5 build <your .pkg> -o <apps dir>` once, `titles/PPSA19461.env` (BIN, GAME, GPU=kyty, KK, LIBS, KYTY_LIB, PKGFSD, WORKDIR, USERDATA), then
+`nps5 run PPSA19461 --play` (sound and rumble on; add `NPS5_WINDOW_SCREEN=main` to pick the main display). The game's start has a warm-up
+window that closes by itself: it is not a crash. A first start compiles shaders live for a short while; the per-player cache makes later starts warm.
