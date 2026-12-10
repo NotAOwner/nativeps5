@@ -250,10 +250,25 @@ class TestPipelineList(Base):
         self.clean({self.P: data, self.P + ".verified": sidecar(data), "games/PPSA00000/game.tsv": b"title_id\tPPSA00000\n"})
 
     def test_files_section_of_a_runtime_list_is_accepted(self):
-        # section 6 = the Files table (a UE5 list's `<runtime>` entry); a section 7 is still refused
+        # section 6 = the Files table (a UE5 list's `<runtime>` entry); an unknown section 8 is still refused
         data = kyplst([section(1, info()), section(3, os.urandom(64) * 4), section(6, b"\x01\x00\x00\x00\x09\x00\x00\x00<runtime>")])
         self.assertEqual(self.problems(data), [])
-        self.assertTrue(self.problems(kyplst([section(1, info()), section(7, b"x" * 32)])))
+        self.assertTrue(self.problems(kyplst([section(1, info()), section(8, b"x" * 32)])))
+
+    def test_predicted_list_name_is_accepted_with_its_proof(self):
+        data = kyplst([section(1, info()), section(3, os.urandom(64) * 4)])
+        self.assertEqual(self.problems(data, path="games/PPSA00000/pipelines.predicted.kyplst"), [])
+        self.assertTrue(self.problems(data, side=b"", path="games/PPSA00000/pipelines.predicted.kyplst"))   # no proof record
+        self.assertTrue(self.problems(data, path="games/PPSA00000/pipelines.guessed.kyplst"))               # any other name: refused
+        self.clean({"games/PPSA00000/pipelines.predicted.kyplst": data, "games/PPSA00000/pipelines.predicted.kyplst.verified": sidecar(data),
+                    "games/PPSA00000/game.tsv": b"title_id\tPPSA00000\n"})
+
+    def test_generated_pipelines_section_is_accepted_once(self):
+        # section 7 = GeneratedPipelines (rect-list pipelines whose generated stages are named by recipe); repeated: refused
+        gen = section(7, struct.pack("<I", 0))
+        data = kyplst([section(1, info()), section(3, os.urandom(64) * 4), gen])
+        self.assertEqual(self.problems(data), [])
+        self.assertTrue(self.problems(kyplst([section(1, info()), section(3, os.urandom(64) * 4), gen, gen])))
 
     def test_record_with_runtime_coverage_line_is_accepted(self):
         data = kyplst([section(1, info()), section(3, os.urandom(64) * 4)])

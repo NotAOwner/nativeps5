@@ -78,6 +78,7 @@ ENCODED_LINE, ENCODED_LINE_MIN, ENCODED_MAX = re.compile(r"[A-Za-z0-9+/=_-]+"), 
 PROFILE_RE = re.compile(r"^games/((?:PPSA|CUSA|PCAS|PLAS)\d{5})/([^/]+)$")
 PROFILE_FILES = {"README.md", "game.tsv", "patches.py", "bench.tsv", "validated.tsv",
                  "pipelines.kyplst", "pipelines.kyplst.verified", "pipelines.contrib.tsv", "scenes.tsv", "smoke.tsv",
+                 "pipelines.predicted.kyplst", "pipelines.predicted.kyplst.verified",
                  "metal-shaders.tsv", "metal-shaders.tsv.verified", "metal-gfx-pairs.tsv", "metal-gfx-pairs.tsv.verified", "fast-math-deny.txt",
                  "metal-guests.tsv", "metal-digests.tsv", "override-guard.baseline", "promotions.tsv",
                  "keyguard-account.tsv", "keyguard.record", "metal-expected.tsv", "pipelines.kyplst.ship", "harvestall-account.tsv",
@@ -385,7 +386,7 @@ CONTRIB_RE = re.compile(r"^games/((?:PPSA|CUSA|PCAS|PLAS)\d{5})/contrib/\d{4}-\d
 # pad scripts (input timings only): games/<title id>/pad/<name>.vpad
 PROFILE_PAD_RE = re.compile(r"^games/(?:PPSA|CUSA|PCAS|PLAS)\d{5}/(?:pad/[A-Za-z0-9_.-]+\.vpad|levelargs/args\.txt)$")   # levelargs/args.txt: one line of launch option names
 KYPLST_MAGIC = b"KYPLST1\0"
-KYPLST_SECTIONS = {1, 2, 3, 4, 5, 6}   # info, levels, shaders, permutations, pipelines, files (the `<runtime>` entry of a UE5 list) (pipelineList.h in the kyty fork)
+KYPLST_SECTIONS = {1, 2, 3, 4, 5, 6, 7}   # info, levels, shaders, permutations, pipelines, files (the `<runtime>` entry of a UE5 list), generated pipelines (rect-list stages named by recipe) (pipelineList.h in the kyty fork)
 KYPLST_MAX_BYTES, KYPLST_MAX_RAW = 4 << 20, 64 << 20   # the committed list is 70 kB; a section may not unpack to more than 64 MiB
 KYPLST_OK_LINE = "verify: no shader code in the list"
 # Things that must not occur inside a decompressed list section: shader binaries and shader text in any form.
@@ -460,10 +461,12 @@ def check_kyplst(path, data, sidecar):
     and shader text in every decompressed section, and with a .verified record of the no-game-code proof
     (scripts/verify-pipeline-list.sh, which needs the game) for exactly these bytes. Returns a list of problems."""
     m = PROFILE_RE.match(path)
-    if not m or m.group(2) != "pipelines.kyplst":
+    # pipelines.predicted.kyplst: the predicted rows (kyty_pipeline_list predict; merged at prepare with `cache ... predict=1`), same rules
+    if not m or m.group(2) not in ("pipelines.kyplst", "pipelines.predicted.kyplst"):
         m = CONTRIB_RE.match(path)
         if not m or m.group(2):
-            return ["a pipeline list is only accepted as games/<title id>/pipelines.kyplst or games/<title id>/contrib/<date>-<hash>.kyplst"]
+            return ["a pipeline list is only accepted as games/<title id>/pipelines.kyplst, games/<title id>/pipelines.predicted.kyplst "
+                    "or games/<title id>/contrib/<date>-<hash>.kyplst"]
     if len(data) > KYPLST_MAX_BYTES:
         return [f"{len(data)} bytes (a pipeline list is keys and hashes: limit {KYPLST_MAX_BYTES})"]
     if len(data) < 16 or data[:8] != KYPLST_MAGIC:

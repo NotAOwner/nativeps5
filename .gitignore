@@ -28,6 +28,8 @@ __pycache__/
 !/games/*/pipelines.kyplst
 !/games/*/pipelines.kyplst.verified
 !/games/*/pipelines.kyplst.ship
+!/games/*/pipelines.predicted.kyplst
+!/games/*/pipelines.predicted.kyplst.verified
 !/games/*/metal-shaders.tsv
 !/games/*/metal-gfx-pairs.tsv
 !/games/*/metal-gfx-pairs.tsv.verified

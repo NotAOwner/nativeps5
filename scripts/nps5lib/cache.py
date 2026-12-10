@@ -144,6 +144,9 @@ class Ctx:
         self.tid, self.environ, self.p, self.gpu, self.list_path = tid, environ, p, gpu, list_path
         self.commits, self.hw, self.scratch, self.titles = commits, hw, scratch, titles
         self.list_sha = file_sha(list_path) if os.path.isfile(list_path) else "none"
+        pred = predicted_path(p) if self.list_sha != "none" else None
+        if pred is not None:   # predict=1: the predicted rows are part of what a prepare built
+            self.list_sha = hashlib.sha256((self.list_sha + file_sha(pred)).encode()).hexdigest()
         self.stable, self.incremental = gate(environ, "STABLE_KEYS"), gate(environ, "INCREMENTAL")
         # stable keys: the KK commit is replaced by the archive epoch (a KK build-script-only commit no longer opens an empty cache)
         self.kk_id = "epoch%d" % archive_epoch() if self.stable else commits["kk"]
@@ -289,7 +292,7 @@ def prepare_words(ctx, app0):
     o = cache_opts(ctx.p)
     ue5 = ue5_words(ctx) + unity_words(ctx)   # code=ue5: extract at guest_ready, compile, exit (the eboot is still passed: the list may hold a few executable shaders); code=unity: the code store
     exe = [("KYTY_PIPELINE_LIST_EXE", os.path.join(app0, "eboot.bin"))]   # a code=ue5 list can still hold executable shaders (SAROS: 41); without the eboot Kyty ignores the whole list
-    return [("KYTY_PIPELINE_LIST", ctx.list_path), ("KYTY_PIPELINE_LIST_PREPARE", "1"),
+    return [("KYTY_PIPELINE_LIST", replay_list(ctx)), ("KYTY_PIPELINE_LIST_PREPARE", "1"),
             ("KYTY_PIPELINE_LIST_APP_VER", o.get("app_ver", ""))] + exe + ue5 + [
             ("KYTY_PIPELINE_LIST_CACHE_LIMIT_MB", replay_limit_mb(o, driver_cap_mb(ctx.environ, o))), ("KYTY_DRIVER_CACHE_MAX_MB", str(driver_cap_mb(ctx.environ, o))), ("KYTY_PIPELINE_STATS", "1"), ("KYTY_PROGRESS_TITLE_LOG", "1"),
             ("KYTY_HELPER_PREWARM", "1"),   # the renderer's own tile/detile pipelines are in no list: built (and archived) by the prepare too
@@ -324,6 +327,44 @@ def unity_row(p):
     """True for a `cache ... code=unity` title: its list's `<runtime>` shaders resolve from a per-player code store that nps5 builds from the
     player's own game files (nps5lib/unitycode); Kyty needs only KYTY_PIPELINE_LIST_CODE_STORE (no decoder words)."""
     return "code=unity" in (p.one("cache", "") or "").split()
+
+
+PREDICTED_NAME = "pipelines.predicted.kyplst"
+WITH_PREDICTED_NAME = "pipelines.with-predicted.kyplst"
+
+
+def predicted_path(p):
+    """games/<id>/pipelines.predicted.kyplst when the title's `cache` row says `predict=1` and the file is there, else None.
+    Predicted rows (Kyty `kyty_pipeline_list predict`: pipelines of shaders no session drew, cloned from drawn siblings, level "~pred") are
+    built after every recorded row and counted apart by the replay; a wrong guess costs prepare time and disk, never a picture. Default off."""
+    if cache_opts(p).get("predict") != "1":
+        return None
+    path = os.path.join(p.dir, PREDICTED_NAME)
+    return path if os.path.isfile(path) else None
+
+
+def replay_list(ctx, runner=None):
+    """The list the prepare and every start replay: the shipped list, or (predict=1, a predicted list next to it) the merge of both, made in
+    the cache root and made again when an input is newer. Without a tool or on a failed merge: the shipped list (said once)."""
+    pred = predicted_path(ctx.p)
+    if pred is None or not os.path.isfile(ctx.list_path):
+        return ctx.list_path
+    out = os.path.join(ctx.root, WITH_PREDICTED_NAME)
+    if os.path.isfile(out) and os.path.getmtime(out) >= max(os.path.getmtime(pred), os.path.getmtime(ctx.list_path)):
+        return out
+    try:
+        tool = tool_path(ctx)
+    except CacheError as e:
+        print("predict: %s; the shipped list alone is replayed" % e, flush=True)
+        return ctx.list_path
+    os.makedirs(ctx.root, exist_ok=True)
+    rc, text = (runner or default_runner)([tool, "merge", "--out", out + ".tmp", ctx.list_path, pred], env=ctx.environ, capture=True)
+    if rc != 0 or not os.path.isfile(out + ".tmp"):
+        print("predict: merging the predicted rows failed (%s); the shipped list alone is replayed" % (text.strip().splitlines() or ["?"])[-1], flush=True)
+        return ctx.list_path
+    os.replace(out + ".tmp", out)
+    print("predict: replaying the shipped list with its predicted rows (%s)" % WITH_PREDICTED_NAME, flush=True)
+    return out
 
 
 def unity_store_path(ctx):
@@ -369,7 +410,7 @@ def launch_words(ctx, app0):
     o = cache_opts(ctx.p)
     ue5 = ue5_words(ctx) + unity_words(ctx)  # code=ue5: the eboot is still passed (a few executable shaders; the rest of the code comes from the game's shader library); code=unity: the code store
     exe = [("KYTY_PIPELINE_LIST_EXE", os.path.join(app0, "eboot.bin"))]   # a code=ue5 list can still hold executable shaders (SAROS: 41); without the eboot Kyty ignores the whole list
-    return [("KYTY_PIPELINE_LIST", ctx.list_path), ("KYTY_PIPELINE_LIST_APP_VER", o.get("app_ver", ""))] + exe + \
+    return [("KYTY_PIPELINE_LIST", replay_list(ctx)), ("KYTY_PIPELINE_LIST_APP_VER", o.get("app_ver", ""))] + exe + \
         [("KYTY_PIPELINE_REPLAY_ALL", "1"), ("KYTY_HELPER_PREWARM", "1"),
             ("KYTY_PIPELINE_LIST_CACHE_LIMIT_MB", replay_limit_mb(o, driver_cap_mb(ctx.environ, o))), ("KYTY_DRIVER_CACHE_MAX_MB", str(driver_cap_mb(ctx.environ, o)))] + ue5 + \
         metalmod.launch_words(ctx.dir, os.path.join(ctx.p.dir, metalmod.LIST_NAME), ctx.environ)[0]

@@ -55,6 +55,10 @@ The folder holds:
   no-game-code proof. See below. **`pipelines.kyplst.ship`** (optional): the ship record of a list converted with
   `scripts/nps5lib/kyrebind.py` (source and credit, USER decision, list sha256, the codegen it was rebound for, counts);
   `scripts/nps5lib/shiplist.py check` holds the listed titles to it.
+- **`pipelines.predicted.kyplst`** (optional) and its **`.verified`**: predicted rows (`kyty_pipeline_list predict`:
+  pipelines of shaders no session drew, cloned from drawn siblings; keys only, level `~pred`). Read only when the
+  `cache` row says `predict=1`: prepare and every start then replay the shipped list merged with it; Kyty builds the
+  predicted rows last and counts them apart. Same no-game-code proof (`verify-pipeline-list.sh ... <id>.codestore`).
 - **`contrib/<date>-<hash>.kyplst`** and its **`.verified`** (optional, short-lived): lists shared by players with
   `nps5 cache share`, waiting to be folded into `pipelines.kyplst`; **`pipelines.contrib.tsv`**: one provenance row
   per folded contribution. See "Share your list".

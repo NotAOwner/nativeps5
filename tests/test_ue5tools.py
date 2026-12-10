@@ -624,6 +624,13 @@ class VerifyScript(unittest.TestCase):
         v = [l for l in open(self.log).read().splitlines() if l.startswith("verify")][0]
         self.assertIn("--shaders %s --programs %s" % (j, pb), v); self.assertNotIn("--shaders %s" % pb, v)
 
+    def test_a_code_store_is_passed_as_code_store(self):
+        # a predicted list's runtime shaders were never journaled: the per-player code store gives the proof their code
+        j, cs = os.path.join(self.tmp, "a.shaders.journal"), os.path.join(self.tmp, "PPSA00009.codestore")
+        self.assertEqual(self.run_v(self.lst, self.game, j, cs)[0], 0)
+        v = [l for l in open(self.log).read().splitlines() if l.startswith("verify")][0]
+        self.assertIn("--shaders %s --code-store %s" % (j, cs), v); self.assertNotIn("--shaders %s" % cs, v)
+
     def test_found_code_exits_1_and_writes_no_record(self):
         rc, out = self.run_v(self.lst, self.game, env=dict(STUB_FAIL_VERIFY="1"))
         self.assertEqual(rc, 1); self.assertIn("FAILED", out); self.assertFalse(os.path.exists(self.lst + ".verified"))

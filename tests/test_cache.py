@@ -183,6 +183,39 @@ class T(unittest.TestCase):
         rc, _, err = self.run_main(["status", "PPSA00001"])
         self.assertEqual(rc, 2); self.assertIn("no `cache kind=kyplst`", err)
 
+    def test_predict_word_merges_the_predicted_rows_into_the_replayed_list(self):
+        gd = os.path.join(self.tmp, "games", "PPSA00001"); pred = os.path.join(gd, cache.PREDICTED_NAME)
+        plain = self.ctx()
+        self.assertEqual(cache.replay_list(plain), plain.list_path)              # no word, no file: the shipped list
+        open(pred, "w").write("9 9 9\n")
+        self.assertEqual(cache.replay_list(self.ctx()), plain.list_path)         # a file without the word changes nothing
+        self.assertEqual(self.ctx().key, plain.key)
+        self.set_cache_row("cache\tkind=kyplst\tlimit_mb=448\tapp_ver=01.001.000\tpredict=1")
+        c = self.ctx()
+        self.assertNotEqual(c.key, plain.key)                                     # the predicted rows are part of what a prepare built
+        out = io.StringIO()
+        with redirect_stdout(out):
+            got = cache.replay_list(c)
+        self.assertEqual(got, os.path.join(c.root, cache.WITH_PREDICTED_NAME))
+        self.assertEqual(open(got).read(), "9 9 9\n")                           # fake tool merge: the sorted union's last line
+        self.assertIn("predicted rows", out.getvalue())
+        calls = []
+        def runner(cmd, env=None, capture=False):
+            calls.append(cmd); return 0, ""
+        self.assertEqual(cache.replay_list(c, runner), got); self.assertEqual(calls, [])   # newer than both inputs: reused
+        t = time.time() + 5; os.utime(pred, (t, t))
+        def failing(cmd, env=None, capture=False):
+            calls.append(cmd); return 1, "merge: bad list\n"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(cache.replay_list(c, failing), c.list_path)         # a failed merge: the shipped list alone
+        self.assertEqual(calls[-1][1:3], ["merge", "--out"]); self.assertEqual(calls[-1][-2:], [c.list_path, pred])
+        words = dict(cache.prepare_words(c, os.path.join(self.tmp, "app0")))
+        self.assertEqual(words["KYTY_PIPELINE_LIST"], got)                       # prepare and launch replay the same file
+        self.assertEqual(dict(cache.launch_words(c, os.path.join(self.tmp, "app0")))["KYTY_PIPELINE_LIST"], got)
+        os.remove(pred)
+        self.assertEqual(cache.replay_list(self.ctx()), plain.list_path)         # the word without a file: the shipped list
+        self.assertEqual(self.ctx().key, plain.key)
+
     def test_kyplst_dir_player_word_and_plain_kyplst_unchanged(self):
         plain = self.ctx()
         self.assertTrue(plain.dir.endswith("cache/PPSA00001/kyty-" + plain.key)); self.assertEqual(plain.kind, "kyplst")

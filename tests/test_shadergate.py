@@ -33,6 +33,15 @@ class Prepare(unittest.TestCase):
     def test_clean_prepare_passes(self):
         self.assertTrue(self.ok(prep()))
 
+    def test_predicted_rows_are_reported_and_never_judged(self):
+        # Kyty counts predicted rows (list level ~pred) on their own line, outside the replay-done numbers the gate judges
+        line = "Pipeline replay: predicted rows (list level ~pred): 1123 queued, 900 built, 200 with modules not published, 23 failed, 0 beyond the driver cache limit"
+        ok, lines = G.judge_prepare(prep(extra=line))
+        self.assertTrue(ok, lines)
+        self.assertTrue(any(l.strip().startswith("predicted rows: 1123 queued, 900 built, 200 not published, 23 failed") for l in lines), lines)
+        ok, lines = G.judge_prepare(prep())
+        self.assertFalse(any("predicted rows" in l for l in lines))                      # no such line: nothing printed
+
     def test_shader_skipped_or_failed_fails(self):
         self.assertFalse(self.ok(prep(shader="Shader precompile: done, 100/100: 90 compiled, 0 reloaded, 9 present, 1 skipped, 0 failed, 3.0 s")))
         self.assertFalse(self.ok(prep(shader="Shader precompile: done, 100/100: 90 compiled, 0 reloaded, 9 present, 0 skipped, 1 failed, 3.0 s")))

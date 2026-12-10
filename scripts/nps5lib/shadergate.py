@@ -55,6 +55,7 @@ JOURNAL_DONE = re.compile(r"Pipeline journal: replay done after [\d.]+ s: (\d+) 
 JOURNAL_RUN = re.compile(r"Pipeline journal: \d+ recorded this run; replay built (\d+) \(.*?\), skipped (\d+) known to the driver cache, (\d+) with modules not published, (\d+) failed")
 REPLAY_PROG = re.compile(r"Pipeline replay: (\d+)/(\d+) \(\d+%\): (\d+) built, (\d+) known, (\d+) not published, (\d+) failed")
 COMPUTE = re.compile(r"Compute prewarm: (\d+) requested, (\d+) built and published \([^)]*\), (\d+) dropped[^,]*, (\d+) failed")
+PREDICTED = re.compile(r"Pipeline replay: predicted rows \(list level [^)]*\): (\d+) queued, (\d+) built, (\d+) with modules not published, (\d+) failed, (\d+) beyond")
 ARCHIVE = re.compile(r"\[kk-archive\] stats \(([a-z]+)\): libraries (\d+) \(\d+ slow, \d+ ms\), pipelines archive-hit \d+ \(\d+ ms\) compiled (\d+) \(\d+ slow, \d+ ms\), pending (\d+)")
 PROGRESS = re.compile(r"KYTY_EVENT: prepare-progress .*?shaders=(\d+)/(\d+) pipelines=(\d+)/(\d+) compute=(\d+)/(\d+)")
 FAILED_TO_COMPILE = re.compile(r"(\d+) failed to compile")
@@ -251,6 +252,10 @@ def judge_prepare(text, allow=None, custom=None, gpu=None, route=None):
     if notpub > gcap:
         bad.append("graphics pipelines: %d skipped (modules not published), allowed %d" % (notpub, gcap))
     info.append("graphics: %d built, %d not published (allowed %d), %d failed" % (built, notpub, gcap, fail))
+    pr = last(PREDICTED, text)
+    if pr:   # predicted rows (list level ~pred, `cache ... predict=1`): Kyty counts them apart; a wrong guess never fails a prepare
+        q, b, np_, f, full = map(int, pr.groups())
+        info.append("predicted rows: %d queued, %d built, %d not published, %d failed, %d beyond the driver cache limit (not judged)" % (q, b, np_, f, full))
     c = last(COMPUTE, text)
     if not c:
         bad.append("no 'Compute prewarm: N requested, N built and published' line")
