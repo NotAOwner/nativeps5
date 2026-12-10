@@ -1,4 +1,4 @@
-# PPSA19461 (PS5, Unity IL2CPP player, AGC graphics). Schema: games/schema.tsv. Bring-up only (pass 1, 2026-12-10, box 3): nothing is validated.
+# PPSA19461 (PS5, Unity IL2CPP player, AGC graphics). Schema: games/schema.tsv. Preview (bring-up, v1.5.2; promotions.tsv holds the register).
 # key<TAB>value, comments on their own lines. No game data: identifiers, counts and switches only.
 # Translator profile: ps5recomp profiles/PPSA19461.json (base: profiles/engines/unity-ps5.json; -allow-unsupported -cet-nop -mwaitx-pause).
 # `nps5 run` starts nps5-title directly, so the engine base's env words are repeated as rows here (as PPSA28997). Bring-up switches
@@ -26,8 +26,8 @@ run_secs	default=150	max=180
 # bring-up: the boot shows black for a long time (shi_b1: EARLY_BLACK at ~65 s while the title still ran); stop on black only late
 blank_fail_s	150
 stall_fail_s	170
-# shipped list (pipelines.kyplst: 137 shaders, 97 pipelines, no game code) + one stable per-player cache dir the title also fills while it is played.
-# code=unity: the list's <runtime> shaders (133 of 137) take their code from a per-player code store that `nps5 build` / the first start /
+# shipped list (pipelines.kyplst: 194 shaders, 198 permutations, 177 pipelines, no game code) + one stable per-player cache dir the title also
+# fills while it is played. code=unity: the list's <runtime> shaders (190 of 194) take their code from a per-player code store that `nps5 build` / the first start /
 # `nps5 cache prepare` write from YOUR game files (nps5lib/unitycode; seconds, local only, never shipped). `nps5 cache prepare` then
 # prebuilds the pipelines and KosmicKrisp's library cache. Off-switch of the build-time step: env NPS5_UNITY_CODESTORE=0.
 cache	kind=kyplst	dir=player	code=unity	app_ver=01.200.000
@@ -49,17 +49,17 @@ env	NPS5_AJM_INIT_ANY_RESERVED=1	-	sceAjmInitialize gets a nonzero first argumen
 env	NPS5_AJM_OPUS=1	-	AJM codec 24 (Opus) decodes through libopus (dlopen only when on): the Wwise sound banks are Opus; shi_b6: Opus jobs decode, 0 errors
 env	NPS5_HLE2612=1	-	the 12-26 HLE ports (AJM batch builders) answer as ported instead of the unbound 0 that NPS5_UNRESOLVED_RET0 titles keep: the Wwise decode batches are built (shi_b6; as PPSA34056)
 env	NPS5_AO2_PUSH_ROOM=1	-	AudioOut2 blocking push returns once the next grain fits (Wwise PS5 sink renders only after a push returns; without it audio advances only on input-driven RenderAudio)
-env	NPS5_ULT=1	-	libSceUlt (user-assemblies module: a ulthread runtime, a waiting-queue pool and 3 mutexes at start) answers through the recomp's modules/libSceUlt (a host mutex per ULT mutex) instead of the unbound 0 that NPS5_UNRESOLVED_RET0 gives (Create "OK" with no object, Lock/Unlock no exclusion); laptop ult_b ingame6 + stage-5 save: runtime/pool/3 mutexes created, Lock/Unlock 0x0, 0 faults, audio stats and frames as the switch-off run (needs recomp nps5-one-recomp-v152-ult)
+env	NPS5_ULT=1	-	libSceUlt (user-assemblies module: a ulthread runtime, a waiting-queue pool and 3 mutexes at start) answers through the recomp's modules/libSceUlt (a host mutex per ULT mutex) instead of the unbound 0 that NPS5_UNRESOLVED_RET0 gives (Create "OK" with no object, Lock/Unlock no exclusion); laptop ult_b ingame6 + stage-5 save: runtime/pool/3 mutexes created, Lock/Unlock 0x0, 0 faults, audio stats and frames as the switch-off run
 env	KYTY_PACER=60	gpu=kyty	frame pacer at 60 fps (USER 12-10: default for this title; uncapped ~120-150 fps made the between-level run and loading animations too fast; box 3 shi_b9: 59.4 fps avg, p50 16.66 ms, p99 19.5 ms)
 env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
 env	NPS5_WINDOW_TITLE_NAME=SHINOBI	-	window title label
 env	NPS5_GPU=kyty	gpu=kyty	back end selector word
 env	ASTROHYBRID_CACHE_TITLE_ID=PPSA19461	gpu=kyty	cache id for the per-player pipeline journal
 env	KYTY_PIPELINE_LIST_TWINS=1	gpu=kyty	the list replay (prepare and launch phase) also builds each list pipeline in its other mip-statistics form (instrumented <-> plain pixel module): a draw picks the form from its bound images and the list holds the form its sessions journaled, so the other form compiled in play after every prepare (shics_w3/w4: 44 Metal libraries / 51 pipelines live, all 44 libraries the instrumented fragment text of a listed plain one; as PPSA21567, PPSA07631, PPSA01325)
-env	KYTY_JOURNAL_GENERATED_STAGES=1	gpu=kyty	a RECTLIST draw's generated tessellation pair is named by its recipe (Kyty generatedStage.h), so rect-list pipelines get a journal key and list rows: without it the 2 rect-list pipelines of the ingame6 route compiled live on the first run after every fresh prepare (sp2_a1w1); needs a Kyty with the switch (nps5-one-kyty-v152-shiprewarm)
+env	KYTY_JOURNAL_GENERATED_STAGES=1	gpu=kyty	a RECTLIST draw's generated tessellation pair is named by its recipe (Kyty generatedStage.h), so rect-list pipelines get a journal key and list rows: without it the 2 rect-list pipelines of the ingame6 route compiled live on the first run after every fresh prepare (sp2_a1w1)
 env	KYTY_PIPELINE_JOURNAL_STAGES=4	gpu=kyty	the replay takes records of up to 4 stages (vertex, generated control + evaluation, pixel: the rect-list records above); default 2 skips them
 env	KK_COMPILE_STATS=10	gpu=kyty	diagnostics: a "[kk-archive] stats" line every 10 s while the driver counters change (as the other titles)
 env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the newest GPU family (as every Kyty title)
-env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty	footprint guard at the project default; never raised
+env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty,ram>=24	footprint guard on 24 GB Macs and up (the project default, never raised; the title peaks at about 6.5 GB); smaller Macs keep their own lower limit (a fixed row above it is refused)
 env	KYTY_EOP_TIMESTAMPS=cbtime	gpu=kyty	record-time clocks instead of counter-heap timestamps (refused by the env_forbidden row below)
 env_forbidden	KYTY_EOP_TIMESTAMPS=gpu	Metal counter heaps kernel-panicked the Mac

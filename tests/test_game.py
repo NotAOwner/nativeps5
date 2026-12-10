@@ -760,13 +760,46 @@ class GuardRowSmallMacTests(unittest.TestCase):
         self.assertFalse("NPS5_SELF_MEM_LIMIT_MB" in {k for k, v, _ in game.compose_env(p)}, "PPSA01325 without hw")
 
 
+class Ppsa19461ProfileTests(unittest.TestCase):
+    """v1.5.2: the PPSA19461 profile is the bring-up rig; a merge that drops one of these words breaks the start, the sound or the
+    zero-live-compile gate of that title. The words stay off for every other title."""
+    TID = "PPSA19461"
+    WORDS = {"NPS5_NP_WEBAPI_INIT_OK": "1", "NPS5_AJM_INIT_ANY_RESERVED": "1", "NPS5_AJM_OPUS": "1", "NPS5_HLE2612": "1",
+             "NPS5_AO2_PUSH_ROOM": "1", "NPS5_ULT": "1", "KYTY_PACER": "60", "ASTROHYBRID_CACHE_TITLE_ID": "PPSA19461",
+             "KYTY_PIPELINE_LIST_TWINS": "1", "KYTY_JOURNAL_GENERATED_STAGES": "1", "KYTY_PIPELINE_JOURNAL_STAGES": "4"}
+    OWN = ("NPS5_AO2_PUSH_ROOM", "NPS5_ULT", "KYTY_JOURNAL_GENERATED_STAGES", "KYTY_PIPELINE_JOURNAL_STAGES")
+
+    def test_words(self):
+        p = game.Profile(os.path.join(game.REPO, "games", self.TID))
+        env = {k: v for k, v, _ in game.compose_env(p, gpu="kyty")}
+        for k, v in self.WORDS.items():
+            self.assertEqual(env.get(k), v, k)
+
+    def test_other_titles_do_not_name_them(self):
+        for tid in sorted(os.listdir(os.path.join(game.REPO, "games"))):
+            f = os.path.join(game.REPO, "games", tid, "game.tsv")
+            if tid == self.TID or not os.path.isfile(f):
+                continue
+            with open(f) as fh:
+                text = fh.read()
+            for k in self.OWN:
+                self.assertNotIn("env\t%s=" % k, text, "%s %s" % (tid, k))
+
+    def test_no_predicted_rows(self):
+        # predicted list rows are an experiment (cache ... predict=1, off): neither the word nor the file ships with this title
+        d = os.path.join(game.REPO, "games", self.TID)
+        self.assertNotIn("predict=1", open(os.path.join(d, "game.tsv")).read())
+        self.assertFalse(os.path.exists(os.path.join(d, "pipelines.predicted.kyplst")))
+
+
 class AstroListTwinsTests(unittest.TestCase):
     """lcdiag (2026-11-30): KYTY_PIPELINE_LIST_TWINS=1 is a kyty profile word (the list replay also builds each list pipeline's other
     mip-statistics form, so it does not compile in play). A title carries it only once a fresh prepare + play run proved it there:
     ASTRO BOT (lcdiag), SAROS (sarosvar 2026-12-03, its list holds one form per pipeline too) and PPSA01325 (prlvl 2026-12-03: fresh
-    prepare + hub run from the USER save). No other profile carries it."""
+    prepare + hub run from the USER save), PPSA19461 (2026-12-10: fresh prepare + two warm runs, 44 live libraries -> 0). No other
+    profile carries it."""
     WORD = "KYTY_PIPELINE_LIST_TWINS"
-    VALIDATED = ASTRO_IDS + ("PPSA07631", "PPSA01325")
+    VALIDATED = ASTRO_IDS + ("PPSA07631", "PPSA01325", "PPSA19461")
 
     def compose(self, tid, **kw):
         p = game.Profile(os.path.join(game.REPO, "games", tid))
