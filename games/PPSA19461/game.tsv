@@ -45,6 +45,7 @@ env	NPS5_NP_WEBAPI_INIT_OK=1	-	the offline CppWebApi::Common::initialize stub re
 env	NPS5_AJM_INIT_ANY_RESERVED=1	-	sceAjmInitialize gets a nonzero first argument (0x300000000): refused, Wwise registered one codec, then unregistered and finalized AJM (shi_b5); accepted with the two rows below: codecs 1/24/14 registered, AudioOut2 context + 8-ch port + pushes (shi_b6; as PPSA34056)
 env	NPS5_AJM_OPUS=1	-	AJM codec 24 (Opus) decodes through libopus (dlopen only when on): the Wwise sound banks are Opus; shi_b6: Opus jobs decode, 0 errors
 env	NPS5_HLE2612=1	-	the 12-26 HLE ports (AJM batch builders) answer as ported instead of the unbound 0 that NPS5_UNRESOLVED_RET0 titles keep: the Wwise decode batches are built (shi_b6; as PPSA34056)
+env	NPS5_AO2_PUSH_ROOM=1	-	AudioOut2 blocking push returns once the next grain fits (Wwise PS5 sink renders only after a push returns; without it audio advances only on input-driven RenderAudio)
 env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
 env	NPS5_WINDOW_TITLE_NAME=SHINOBI	-	window title label
 env	NPS5_GPU=kyty	gpu=kyty	back end selector word
