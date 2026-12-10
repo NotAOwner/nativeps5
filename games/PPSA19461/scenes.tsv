@@ -8,3 +8,4 @@ ingame3	-	pad/ingame3.vpad	time:170	175	new	Menus, the save slot, stage 1 to the
 menus	-	pad/menus.vpad	time:170	175	new	Stage 1, then the pause menu and its entries one level deep (bring-up probe)
 menuinput	-	pad/menuinput.vpad	time:110	115	new	Pause menu navigation probe: d-pad down against left stick down (bring-up)
 worldmap	-	pad/worldmap.vpad	time:150	155	new	Stage 1, pause, World Map: the world map scene (bring-up probe)
+ingame4	-	pad/ingame4.vpad	time:170	175	new	Stage 1: skip the cinematic, then hold right with double jumps only (bring-up)
