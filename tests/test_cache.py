@@ -993,6 +993,10 @@ class T(unittest.TestCase):
         self.assertFalse(cache.gate({}, "FLUSH_SYNC"))
         k = dict(cache.cache_env("PPSA00001", "/c", "mid", environ=self.env))
         self.assertEqual(k["KK_PIPELINE_ARCHIVE_PREFAULT"], "1")
+        self.env = {"NPS5_PREPARE_PREFAULT": "1"}                                         # that gate alone sets only its own word
+        k = dict(cache.cache_env("PPSA00001", "/c", "mid", environ=self.env))
+        self.assertEqual(k["KK_PIPELINE_ARCHIVE_PREFAULT"], "1")
+        self.assertNotIn("KK_LIBKEY_CONTENT", k)
 
     def test_collect_only_pass_1_only_and_pass_2_keeps_the_archive(self):
         c = self.ctx(); os.makedirs(c.dir); log = []
