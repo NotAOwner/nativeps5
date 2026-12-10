@@ -18,7 +18,7 @@ run with the Kyty back end; not every level has been played through, and the kno
   (`KYTY_SHARPEN=cas:0.4`); in a USER look at level 1 it looked good, and rymfxcas measured about 2.8 ms less GPU time per frame than
   FSR 3.0 at the same picture (one arm). Off: `--env KYTY_METALFX=off --env KYTY_METALFX_UE=off --env KYTY_SHARPEN=0`.
 - **Two picture fixes (v1.5.1):** `KYTY_TEXCACHE_FORMAT_SEPARATE=1` (an image written in another numeric format than the cached one at
-  the same address gets its own image: the church level no longer strobes, every frame of one of two per-frame colour sets was black) and
+  the same address gets its own image: the church level strobe is greatly reduced; before, every frame of one of two per-frame colour sets was black) and
   `KYTY_STENCIL_SAME_PLANE=1` (a stencil plane's second record follows its holder: the level-1 mushrooms and the character no longer
   flicker; a USER playtest of the release candidate: "mushrooms look fixed, Rayman fine too, the enemy fine").
 - **Landing dust and puffs (v1.5.2):** without ray tracing the particle programs read their light from the engine's black placeholder
