@@ -14,6 +14,8 @@ python3 -I -m py_compile scripts/nps5lib/profdrift.py tests/test_profdrift.py
 python3 -I tests/test_profdrift.py
 python3 -I scripts/nps5lib/profdrift.py check --all   # promotion register vs the composed profiles: landed rows missing = FAIL, pending = WARN (the release gate runs --release)
 python3 -I tests/test_run.py
+python3 -I -m py_compile scripts/nps5lib/addcont.py tests/test_addcont.py
+python3 -I tests/test_addcont.py   # add-on packages beside the game -> the nps5addcont/1 manifest of nps5 build (synthetic packages)
 python3 -I tests/test_hw.py
 python3 -I tests/test_patch.py
 python3 -I tests/test_patch_props.py

@@ -2,6 +2,8 @@
 """nps5: one command name. `run` and `patch` are handled here (scripts/nps5lib/); every other subcommand
 (build, list, play, launcher, doctor, ...) passes through to the Go nps5 of ps5recomp; `build <your .pkg>` first makes the
 game folder of the package (once) and builds from it.
+  nps5 build <your .pkg | game folder> [--dlc <folder> | --no-dlc] ...   add-on packages in <the game's folder>/DLC (or --dlc)
+                                                                           become the title's entitlements (nps5lib/addcont.py)
   nps5 run <id> [--scene X] [--until SPEC] [--arm LABEL:K=V,...] [--class func|perf] [--secs N] [--scenery full|reduced|minimal] [--dry-run] ...
   nps5 log <run|file> [--summary] [--rate] [--level W]   readable view of a noisy run log + the SUMMARY block
   nps5 bug-report [<run>|--last] [--out F.zip] [--dry-run]   one zip of redacted text logs + versions + settings for an issue
@@ -96,8 +98,20 @@ def main(argv, environ=None):
     if argv[0] in ("analyze", "ab", "pics", "report"):   # evidence tooling: scripts/nps5lib/{analyze,ab,pics,report}.py
         sys.path.insert(0, os.path.join(HERE, "nps5lib"))
         return _load(argv[0]).main(argv[1:], environ)
+    addcont_file = None
     if argv[0] == "build" and len(argv) > 1:
+        ac = _load("addcont")
+        try:
+            argv, dlc = ac.split_args(argv)
+        except ValueError as e:
+            print("nps5 build: %s" % e, file=sys.stderr); return 2
         pkg_src = argv[1]
+        try:     # the add-ons beside the game (scripts/nps5lib/addcont.py): their manifest goes into the .app
+            addcont_file = ac.build_step(pkg_src, dlc, environ, log=lambda m: print(m, file=sys.stderr))
+        except ValueError as e:
+            print("nps5 build: %s" % e, file=sys.stderr); return 2
+        if addcont_file:
+            environ["NPS5_ADDCONT_FILE"] = addcont_file
         argv = build_from_package(argv, environ)
         if argv is None:
             return 2
@@ -105,7 +119,11 @@ def main(argv, environ=None):
     cmd, cwd = go_command(environ, argv)
     if cwd is None and environ.get("NPS5_GO_NPS5") is None and not os.path.exists(cmd[0]):
         print("nps5: no Go nps5 found (build ps5recomp, or set NPS5_GO_NPS5)", file=sys.stderr); return 2
-    return subprocess.call(cmd, cwd=cwd, env=environ)
+    try:
+        return subprocess.call(cmd, cwd=cwd, env=environ)
+    finally:
+        if addcont_file:
+            os.remove(addcont_file)
 
 
 if __name__ == "__main__":

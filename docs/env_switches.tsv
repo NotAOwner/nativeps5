@@ -2221,6 +2221,8 @@ MESA_KK_GPU_CAPTURE	kosmickrisp		vulkan/kk_physical_device.c
 MESA_KK_GPU_CAPTURE_DIRECTORY	kosmickrisp		vulkan/kk_physical_device.c
 MESA_KK_GPU_CAPTURE_IMMEDIATELY	kosmickrisp		vulkan/kk_physical_device.c
 NPS5_ACM_CONTEXT_OK	ps5recomp	1 = sceAcm context calls succeed (a title whose audio engine stops on BAD_CONTEXT)	pkg/runtime/modules/libSceNpOnlineStubs/nps5_online_stubs.c
+NPS5_ADDCONT_FILE	ps5recomp	nps5 build: the add-on manifest (nps5addcont/1, ids only) to bundle as Contents/Resources/addcont.tsv; set by scripts/nps5 build from the DLC folder (scripts/nps5lib/addcont.py); a bad manifest fails the build	pkg/pack/addcont.go
+NPS5_ADDCONT_MANIFEST	ps5recomp	the add-on manifest the runtime answers entitlement queries from instead of the bundled Resources/addcont.tsv; off (or 0, none) = no add-ons, as a build without DLC	pkg/runtime/modules/libSceAppContent/nps5_addcont.c
 NPS5_ADDR_BASE	ps5recomp		pkg/guestmem/manifest.go
 NPS5_ADDR_IDENTITY	ps5recomp		pkg/guestmem/guestmem_test.go
 NPS5_AGC_WRITE_WATCH	anyps5		core/libs/prx/libSceAgcDriver/Execution/src/GuestMemory.cpp
@@ -2295,7 +2297,8 @@ NPS5_DIAG_FULL_PATHS	ps5recomp		pkg/runtime/core/nps5_diag.c
 NPS5_DIAG_THREAD_ALTSTACK	ps5recomp		pkg/runtime/kernel/threading/ps4_threading.c
 NPS5_DIFF_CONTROL	anyps5		core/libs/prx/libSceAgcDriver/tests/execution/F32ExtendedFlushDifferential.cpp
 NPS5_DIFF_REPORT_ONLY	anyps5		core/libs/prx/libSceAgcDriver/tests/execution/F32ExtendedFlushDifferential.cpp
-NPS5_DMEM_FASTMAP	ps5recomp	1 = the guest VM and direct-mapping lists are indexed (default off)	pkg/runtime/memtests_darwin_test.go
+NPS5_DLC_DIR	nativeps5	nps5 build: the folder of the add-on (DLC) packages instead of <the folder that holds the game>/DLC (as --dlc); off = no add-ons (as --no-dlc)	scripts/nps5lib/addcont.py
+NPS5_DMEM_FASTMAP	ps5recomp	1 =the guest VM and direct-mapping lists are indexed (default off)	pkg/runtime/memtests_darwin_test.go
 NPS5_DMEM_FASTMAP_SNAP_MS	ps5recomp		pkg/runtime/core/nps5_vm.c
 NPS5_DUMPS_DIR	nativeps5	folder that holds your own game dumps, outside every checkout, read-only	nps5.conf.example
 NPS5_DUMP_DIR	nativeps5		tests/test_bugreport.py
