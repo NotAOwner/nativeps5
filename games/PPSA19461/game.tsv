@@ -54,6 +54,7 @@ env	NPS5_CRASH_REGDUMP=1	-	bring-up: register dump on a guest crash
 env	NPS5_WINDOW_TITLE_NAME=SHINOBI	-	window title label
 env	NPS5_GPU=kyty	gpu=kyty	back end selector word
 env	ASTROHYBRID_CACHE_TITLE_ID=PPSA19461	gpu=kyty	cache id for the per-player pipeline journal
+env	KYTY_PIPELINE_LIST_TWINS=1	gpu=kyty	the list replay (prepare and launch phase) also builds each list pipeline in its other mip-statistics form (instrumented <-> plain pixel module): a draw picks the form from its bound images and the list holds the form its sessions journaled, so the other form compiled in play after every prepare (shics_w3/w4: 44 Metal libraries / 51 pipelines live, all 44 libraries the instrumented fragment text of a listed plain one; as PPSA21567, PPSA07631, PPSA01325)
 env	KK_COMPILE_STATS=10	gpu=kyty	diagnostics: a "[kk-archive] stats" line every 10 s while the driver counters change (as the other titles)
 env	kk_fake_depth_bounds=true	-	KosmicKrisp: Metal has depth bounds only on the newest GPU family (as every Kyty title)
 env	NPS5_SELF_MEM_LIMIT_MB=17408	gpu=kyty	footprint guard at the project default; never raised

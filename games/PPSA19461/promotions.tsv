@@ -1,0 +1,4 @@
+format	nps5-promotions	1
+# title	word=value	verdict	evidence (doc name + run tags, no paths)	decided	status	owner	note
+# Register of validated (or rejected) settings. Rules: docs/promotion.md. Check: python3 -I scripts/nps5lib/profdrift.py check <title>
+PPSA19461	KYTY_PIPELINE_LIST_TWINS=1	KEEP	ppsa19461 bring-up section 12; shics_w3/w4 (44 libraries / 51 pipelines live after a prepare: the instrumented form of listed plain PS), prepare a1 + sp2_a1w1/w2 (fresh dir: libraries 0, pipelines 2 then 0)	2026-12-10	pending	shipredict2	as PPSA21567, PPSA07631, PPSA01325; prepare 97 -> 192 graphics records (95 twins), 323 -> 357 s on the M5 Pro; the last 2 live = rect-list pipelines (KYTY_JOURNAL_GENERATED_STAGES)
