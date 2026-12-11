@@ -1,0 +1,3 @@
+# live-compile allowlist for the zero-live-compile release gate (scripts/nps5lib/shadergate.py game). kind<TAB>max<TAB>reason; every row needs a reason.
+# The gate prints this list and the total on every run. Remove a row when its cause is fixed; never raise a number without the USER.
+game_libraries_compiled	2	2 shader libraries (7.4 + 0.6 ms), built once at level start on every Rayman level, not visible to players; USER waiver 2026-12-11
