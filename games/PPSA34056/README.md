@@ -17,6 +17,8 @@ run with the Kyty back end; not every level has been played through, and the kno
   `KYTY_METALFX_UE=fsr30`, the pass's slots are named in `KYTY_METALFX_UE_ROLES`) followed by a contrast-adaptive sharpen
   (`KYTY_SHARPEN=cas:0.4`); in a USER look at level 1 it looked good, and rymfxcas measured about 2.8 ms less GPU time per frame than
   FSR 3.0 at the same picture (one arm). Off: `--env KYTY_METALFX=off --env KYTY_METALFX_UE=off --env KYTY_SHARPEN=0`.
+  v1.5.2: when the pass also writes its picture into a second image (the invaded Enchanted Forest), MetalFX fills both; before, that
+  level was black.
 - **Two picture fixes (v1.5.1):** `KYTY_TEXCACHE_FORMAT_SEPARATE=1` (an image written in another numeric format than the cached one at
   the same address gets its own image: the church level strobe is greatly reduced; before, every frame of one of two per-frame colour sets was black) and
   `KYTY_STENCIL_SAME_PLANE=1` (a stencil plane's second record follows its holder: the level-1 mushrooms and the character no longer
