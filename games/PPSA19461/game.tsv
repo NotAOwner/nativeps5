@@ -32,7 +32,7 @@ stall_fail_s	170
 # prebuilds the pipelines and KosmicKrisp's library cache. Off-switch of the build-time step: env NPS5_UNITY_CODESTORE=0.
 cache	kind=kyplst	dir=player	code=unity	app_ver=01.200.000
 
-# ---- Environment words (the Unity engine base, as PPSA28997; see work/bringup/unity-ps5.md for each one's cause) ----
+# ---- Environment words (the Unity engine base, as PPSA28997) ----
 env	NPS5_VQ_RESERVED_UNCOMMITTED=1	-	Unity's virtual-memory commit reads VirtualQuery isCommitted on reserved ranges (without it the first heap touch faults)
 env	NPS5_UNRESOLVED_RET0=1	-	bring-up: an import nobody implements returns 0 (and is reported) instead of aborting (PSN C++ imports, online paths)
 env	NPS5_VFS_DEVLOG=1	-	mounts the dev-kit devlog volume for the Unity player log

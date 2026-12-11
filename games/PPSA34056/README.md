@@ -20,10 +20,11 @@ run with the Kyty back end; not every level has been played through, and the kno
 - **Two picture fixes (v1.5.1):** `KYTY_TEXCACHE_FORMAT_SEPARATE=1` (an image written in another numeric format than the cached one at
   the same address gets its own image: the church level strobe is greatly reduced; before, every frame of one of two per-frame colour sets was black) and
   `KYTY_STENCIL_SAME_PLANE=1` (a stencil plane's second record follows its holder: the level-1 mushrooms and the character no longer
-  flicker; a USER playtest of the release candidate: "mushrooms look fixed, Rayman fine too, the enemy fine").
+  flicker; a playtest of the release candidate: "mushrooms look fixed, Rayman fine too, the enemy fine").
 - **Landing dust and puffs (v1.5.2):** without ray tracing the particle programs read their light from the engine's black placeholder
   texture, so dust and puffs came out black; `KYTY_PS_INPUT_STANDIN` gives 24 listed bindings a neutral light value instead, only where
-  that placeholder is bound (`KYTY_PS_INPUT_STANDIN_ONLY`). Off: `--env KYTY_PS_INPUT_STANDIN=`.
+  that placeholder is bound (`KYTY_PS_INPUT_STANDIN_ONLY`; the address was recorded on one Mac, an M4 Pro with 24 GB: if dust is still
+  black on yours, please report it). Off: `--env KYTY_PS_INPUT_STANDIN=`.
 - **Frame pacing:** a 30 fps frame pacer is on by default (`KYTY_PACER=30`): on an M4 Pro 96-98 % of the frames land on 33.3 +-2 ms
   and the game runs at real time (speed 1.00). `--env KYTY_PACER=0` runs uncapped.
 - **Game speed:** the game's tick scheduler runs fixed 1/60 s ticks but clamps the frame time to 2/60 s, so below 30 fps it ran slower
@@ -64,7 +65,8 @@ The level runs with a stack-sampling hook inside the run showed hitches while th
 
 - On the first load of some levels a character's geometry can stretch for one frame (gone after a respawn); a fix (first touch of the
   vertex heap, `KYTY_DMA_PREFAULT_*`) is in progress and stays off in this release.
-- The pink and white flash of a defeated enemy is missing (the black landing dust and puffs of v1.5.1 are fixed, see Picture fixes).
+- The church level may still strobe at times: greatly reduced since v1.5.1, not proven gone. Skip that level if flashing lights are a problem for you.
+- The pink and white flash of a defeated enemy is missing (for the black landing dust and puffs of v1.5.1 see Landing dust above).
 - Two short hitches in the intro movies on the first start after a cache build.
 - Some levels are 20-35 % darker than on the console: the ambient light the ray-traced passes would add is missing (`-noraytracing`).
 - Fog levels such as OMX1 (Shields up and down) run at about 30 fps or just below on an M4 Pro (GPU-bound, see Measured).
