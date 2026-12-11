@@ -604,6 +604,13 @@ class Ppsa34056ProfileTests(unittest.TestCase):
             self.assertNotIn("KYTY_PS_INPUT_STANDIN", self.env(tid))
             self.assertNotIn("KYTY_PS_INPUT_STANDIN_ONLY", self.env(tid))
 
+    def test_depth_compress_disable_bind_row(self):
+        # 2026-12-11: the white light bars of the invaded castle level: a draw that only expands a cleared HTILE depth target must run
+        # (Kyty KYTY_DEPTH_COMPRESS_DISABLE_BIND, default off in the code, so the row is the whole fix). Rayman only.
+        self.assertEqual(self.env().get("KYTY_DEPTH_COMPRESS_DISABLE_BIND"), "1")
+        for tid in ("PPSA21567", "PPSA21564", "PPSA01325", "PPSA07631"):
+            self.assertNotIn("KYTY_DEPTH_COMPRESS_DISABLE_BIND", self.env(tid))
+
     def test_compile_stats_line_for_the_shader_gate(self):
         # shadergate proves 0 live compiles from the "[kk-archive] stats" line, which KosmicKrisp prints only with KK_COMPILE_STATS
         # (every other shipped title names it; the v1.5.1 player-path prepare gate failed without it)
