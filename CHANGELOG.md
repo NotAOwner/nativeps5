@@ -3,6 +3,12 @@
 Changes across the four repositories (this one, `nativeps5-recomp`, `nativeps5-kyty`, `nativeps5-anyps5`); the
 pinned commits are in [components.lock](components.lock).
 
+## v1.5.3 (2026-12-12)
+
+**Hotfix for v1.5.2, this repository only.** `nativeps5-kyty`, `nativeps5-recomp` and `nativeps5-anyps5` stay where v1.5.2 put them ([components.lock](components.lock)); no new `nps5 build` or `nps5 cache prepare` is needed.
+- **A game started from its `.pkg` uses its shader list again (nps5).** Three titles' lists (Rayman Legends Retold: 4, SAROS: 1, SHINOBI: 1) need some of the game's own data files as real files; a start from a package found only the package's placeholders, ignored the whole list and compiled shaders while playing (stutter on first visits). A start from a package now copies those files out of it once, next to the game folder nps5 makes (about 670 MB for Rayman). Starts from a game folder were not affected. Tests: test_kyplst, test_pkgsource, test_run.
+- **Rayman Legends Retold: a re-packaged dump of 01.000.000 is accepted (profile).** One repackaging of that version patches the eboot for older firmware (other SDK field, a few import stubs) but leaves every address the profile uses byte-identical; it now has its own build row (`eboot=` and `canon=` both required when a version has several rows). Checked on an M6: prepare 0 failed, menu and two levels with the fixes active.
+
 ## v1.5.2 (2026-12-11)
 
 **Update note: every title needs `nps5 build` again** (the translator changed), then `nps5 cache prepare <title>`. `nativeps5-kyty` and `nativeps5-recomp` move to `v1.5.2` together with this repository ([components.lock](components.lock)); `nativeps5-anyps5` stays at `v1.4.7` and the KosmicKrisp series stays at patch 0052. Kyty's shader code generation is unchanged (the fingerprint of v1.5.1).
