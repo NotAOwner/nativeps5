@@ -358,6 +358,45 @@ def make_game_folder(pkg, helper, app0, cache_dir, stubs_tool, log=print, client
     return True
 
 
+def materialize_files(pkg, helper, app0, rels, cache_dir=None, log=print, client=None):
+    """Copies the named package members into the game folder as real files (the runtime reads a real file before its stub:
+    ps5recomp nps5_pkgref). Needed for files a reader outside the runtime opens straight from the host: Kyty resolves a
+    pipeline list's shaders from its data files by path, and a stub there read as "3205 of 3207 shaders differ"
+    (raybuild2 12-12, PPSA34056 from its package). A file already real with the member's size is kept; a name outside the
+    folder or not in the package is skipped and reported. -> (copied, kept, problems)."""
+    copied, kept, problems = 0, 0, []
+    c = None
+    try:
+        for rel in rels:
+            if safe_rel(rel) is None:
+                problems.append("%s: not a name inside the game folder" % rel); continue
+            dest = os.path.join(app0, rel); tmp = dest + ".part"
+            if not _inside(app0, os.path.dirname(dest)) or os.path.islink(dest) or os.path.islink(tmp):
+                problems.append("%s: refused (outside the folder or a link)" % rel); continue
+            c = c or client or PkgClient(helper, pkg, cache_dir)
+            try:
+                fid, size = c.open(rel)
+            except OSError as e:
+                problems.append(str(e)); continue
+            if os.path.isfile(dest) and os.path.getsize(dest) == size:
+                kept += 1; continue
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o644), "wb") as f:
+                off = 0
+                while off < size:
+                    b = c.read(fid, off, min(4 << 20, size - off))
+                    if not b:
+                        raise OSError("%s: %s ended at %d of %d bytes" % (HELPER, rel, off, size))
+                    f.write(b); off += len(b)
+            os.replace(tmp, dest); copied += 1
+    finally:
+        if c is not None and client is None:
+            c.close()
+    if copied:
+        log("nps5: game folder %s: %d data file(s) of the pipeline list copied from the package as real files" % (app0, copied))
+    return copied, kept, problems
+
+
 def stubs_tool(environ):
     root = environ.get("NPS5_RECOMP_DIR") or os.path.join(environ.get("NPS5_ROOT", ""), "ps5recomp")
     return os.path.join(root, "tools", "pkgref_stubs.py")

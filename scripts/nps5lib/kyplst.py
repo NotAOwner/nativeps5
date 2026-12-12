@@ -209,6 +209,30 @@ def read_sections(data):
     return version, out
 
 
+FILES_SECTION = 6   # pipelineList.h SectionId::Files: the game data files shaders are read from (CodeFile 1..n)
+
+
+def data_files(data):
+    """-> [relative path] of the list's data files (section 6: u32 count, then u32 length + UTF-8 path each; [] without it)."""
+    _v, secs = read_sections(data)
+    raw = next((s["raw"] for s in secs if s["id"] == FILES_SECTION), b"")
+    if not raw:
+        return []
+    if len(raw) < 4:
+        raise FormatError("files section: truncated")
+    n, pos, out = struct.unpack_from("<I", raw, 0)[0], 4, []
+    for _ in range(n):
+        if pos + 4 > len(raw):
+            raise FormatError("files section: truncated")
+        k = struct.unpack_from("<I", raw, pos)[0]; pos += 4
+        if pos + k > len(raw):
+            raise FormatError("files section: a path runs past the end")
+        out.append(raw[pos:pos + k].decode("utf-8")); pos += k
+    if pos != len(raw):
+        raise FormatError("files section: %d trailing bytes" % (len(raw) - pos))
+    return out
+
+
 def write_sections(version, sections, changed=()):
     """Sections whose id is in `changed` are compressed and hashed again; the others keep their stored bytes."""
     out = bytearray(MAGIC + struct.pack("<II", version, len(sections)))

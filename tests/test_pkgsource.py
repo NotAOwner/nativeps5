@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic tests for scripts/nps5lib/pkgsource.py (folder or package source of APP0) and its use in `nps5 run`. No game data, no title run."""
-import importlib.util, json, os, shutil, stat, sys, tempfile, unittest
+import importlib.util, json, os, shutil, stat, struct, sys, tempfile, unittest
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(HERE, "..", "scripts", "nps5lib")
@@ -370,6 +370,87 @@ class ComposeDetect(Compose):
         self.assertEqual(p.env["NPS5_APP0_DIR"], self.dump); self.assertNotIn("NPS5_PKG", p.env)
         self.assertEqual(p.source["mode"], "dir")
 
+
+
+class OpenClient(FakeClient):
+    def open(self, path):
+        for i, (pth, b) in enumerate(self.files):
+            if pth == path:
+                return i, len(b)
+        raise OSError("fsd: %s is not in the package" % path)
+
+
+class MaterializeFiles(Base):
+    """A pipeline list's data files copied out of the package as real files (Kyty reads them by host path; raybuild2 12-12)."""
+
+    def test_copies_once_and_keeps_real_files(self):
+        app0 = os.path.join(self.d, "app0"); stub(app0, "data/s1.bin", 5)
+        c = OpenClient({"data/s1.bin": b"HELLO", "data/s2.bin": b"WORLD!", "eboot.bin": b"\x7fELF"})
+        got = ps.materialize_files(self.pkg, self.helper, app0, ["data/s1.bin", "data/s2.bin"], client=c, log=lambda m: None)
+        self.assertEqual(got, (2, 0, []))
+        with open(os.path.join(app0, "data/s1.bin"), "rb") as f:
+            self.assertEqual(f.read(), b"HELLO")
+        self.assertTrue(os.path.isdir(os.path.join(app0, "data/s1.bin" + ps.SEG)))     # the stub stays; the real file is read first
+        self.assertFalse(os.path.exists(os.path.join(app0, "data/s1.bin.part")))
+        n = len(c.reads)
+        self.assertEqual(ps.materialize_files(self.pkg, self.helper, app0, ["data/s1.bin", "data/s2.bin"], client=c, log=lambda m: None),
+                         (0, 2, []))
+        self.assertEqual(len(c.reads), n)                                              # nothing read again
+        put(os.path.join(app0, "data/s2.bin"), b"WOR")                                 # cut short: copied again
+        self.assertEqual(ps.materialize_files(self.pkg, self.helper, app0, ["data/s2.bin"], client=c, log=lambda m: None)[0], 1)
+
+    def test_bad_and_missing_names_are_reported(self):
+        app0 = os.path.join(self.d, "app0"); os.makedirs(app0)
+        c = OpenClient({"data/s1.bin": b"x"})
+        copied, kept, problems = ps.materialize_files(self.pkg, self.helper, app0, ["../escape.bin", "/abs.bin", "data/none.bin"],
+                                                      client=c, log=lambda m: None)
+        self.assertEqual((copied, kept, len(problems)), (0, 0, 3))
+        self.assertFalse(os.path.exists(os.path.join(self.d, "escape.bin")))
+
+
+class ListFilesReal(Base):
+    """run.list_files_real: only a package-sourced start with a pipeline list copies its data files."""
+
+    class Plan:
+        def __init__(self, game, env):
+            self.game, self.env = game, env
+
+    def setUp(self):
+        super().setUp()
+        self.lst = os.path.join(self.d, "p.kyplst")
+        kp = _load("nps5_kyplst_t", os.path.join(LIB, "kyplst.py"))
+        raw = struct.pack("<I", 1) + struct.pack("<I", 11) + b"data/s1.bin"
+        put(self.lst, kp.write_sections(2, [dict(id=6, flags=1, raw=raw, stored=None, hash=None)], changed={6}))
+        self.app0 = os.path.join(self.d, "app0"); os.makedirs(self.app0)
+        self.calls = []
+        real = run._pkgsource
+        test = self
+        class P:
+            def __getattr__(s, n): return getattr(ps, n)
+            @staticmethod
+            def materialize_files(pkg, helper, app0, rels, cache_dir=None, log=None):
+                test.calls.append((pkg, app0, rels)); return 1, 0, []
+        run._pkgsource = lambda: P()
+        self.addCleanup(setattr, run, "_pkgsource", real)
+
+    def test_package_start_copies_the_list_files(self):
+        g = dict(kind="stubs", pkg=self.pkg, app0=self.app0)
+        env = dict(KYTY_PIPELINE_LIST=self.lst, NPS5_PKGFSD=self.helper)
+        self.assertIsNone(run.list_files_real(self.Plan(g, env), {}))
+        self.assertEqual(self.calls, [(self.pkg, self.app0, ["data/s1.bin"])])
+
+    def test_folder_start_or_no_list_does_nothing(self):
+        env = dict(KYTY_PIPELINE_LIST=self.lst, NPS5_PKGFSD=self.helper)
+        run.list_files_real(self.Plan(dict(kind="folder", pkg=None, app0=self.app0), env), {})
+        run.list_files_real(self.Plan(dict(kind="stubs", pkg=self.pkg, app0=self.app0), dict(NPS5_PKGFSD=self.helper)), {})
+        run.list_files_real(self.Plan(dict(kind="stubs", pkg=self.pkg, app0=self.app0), dict(KYTY_PIPELINE_LIST=self.lst)), {})
+        self.assertEqual(self.calls, [])
+
+    def test_unreadable_list_is_a_warning(self):
+        put(self.lst, b"not a list")
+        why = run.list_files_real(self.Plan(dict(kind="stubs", pkg=self.pkg, app0=self.app0),
+                                            dict(KYTY_PIPELINE_LIST=self.lst, NPS5_PKGFSD=self.helper)), {})
+        self.assertIn("pipeline list", why); self.assertEqual(self.calls, [])
 
 if __name__ == "__main__":
     unittest.main()

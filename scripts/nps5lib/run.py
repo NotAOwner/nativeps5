@@ -93,6 +93,11 @@ def _pkgsource():
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 
 
+def _kyplst():
+    spec = importlib.util.spec_from_file_location("nps5_kyplst", os.path.join(HERE, "kyplst.py"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+
+
 def _addcont():
     spec = importlib.util.spec_from_file_location("nps5_addcont", os.path.join(HERE, "addcont.py"))
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
@@ -361,6 +366,29 @@ def ensure_game_folder(plan, environ):
         return "cannot make the game folder from %s: %s" % (g["pkg"], e)
     g["made"] = True
     return None
+
+
+def list_files_real(plan, environ):
+    """A Kyty title started from its package: the pipeline list's data files (Kyty reads them by host path, never through the
+    package helper) are copied into the game folder as real files, once (pkgsource.materialize_files). -> None or why not."""
+    g = getattr(plan, "game", None) or {}
+    lst, helper = plan.env.get("KYTY_PIPELINE_LIST", ""), plan.env.get("NPS5_PKGFSD", "")
+    if g.get("kind") not in ("package", "stubs") or not g.get("pkg") or not helper or not lst or not os.path.isfile(lst):
+        return None
+    km = _kyplst()
+    try:
+        with open(lst, "rb") as f:
+            rels = km.data_files(f.read())
+    except (OSError, ValueError, km.FormatError) as e:
+        return "pipeline list %s: %s" % (lst, e)
+    if not rels:
+        return None
+    try:
+        _c, _k, problems = _pkgsource().materialize_files(g["pkg"], helper, g["app0"], rels, plan.env.get("NPS5_PKG_CACHE_DIR"),
+                                                          log=lambda m: print(m, file=sys.stderr))
+    except OSError as e:
+        return "cannot copy the pipeline list's data files from %s: %s" % (g["pkg"], e)
+    return "; ".join(problems) or None
 
 
 def eboot_sources(mo, plan, pm=None):
@@ -854,6 +882,9 @@ def compose(tid, opts, environ=None, g=None):
         why = ensure_game_folder(plan, environ)
         if why:
             raise Refuse(why, 2)
+        why = list_files_real(plan, environ)
+        if why:
+            plan.warnings.append("shader list: " + why)
     # 5b. the player's scenery setting (off unless asked: nothing is added)
     scenery_overlay(plan, p, opts, environ, scratch, titles.get("APP0") or "", bool(opts.get("dry")), gpu)
     # 5c. the profile's usersettings rows: keys the game's own settings file below /download0 gets when absent (written in execute)
