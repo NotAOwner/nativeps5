@@ -420,7 +420,7 @@ class ListFilesReal(Base):
         self.lst = os.path.join(self.d, "p.kyplst")
         kp = _load("nps5_kyplst_t", os.path.join(LIB, "kyplst.py"))
         raw = struct.pack("<I", 1) + struct.pack("<I", 11) + b"data/s1.bin"
-        put(self.lst, kp.write_sections(2, [dict(id=6, flags=1, raw=raw, stored=None, hash=None)], changed={6}))
+        put(self.lst, kp.write_sections(2, [dict(id=6, flags=0, raw=raw, stored=None, hash=None)], changed={6}))
         self.app0 = os.path.join(self.d, "app0"); os.makedirs(self.app0)
         self.calls = []
         real = run._pkgsource

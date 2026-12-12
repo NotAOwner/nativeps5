@@ -164,21 +164,26 @@ class Files(unittest.TestCase):
 class DataFiles(unittest.TestCase):
     """The list's data files (section 6), the names `nps5 run` copies out of a package as real files (raybuild2 12-12)."""
 
+    @staticmethod
+    def plain(sections):                     # stored sections (no zstd: runs on a Mac without the zstd tool or Python 3.14)
+        return K.write_sections(2, [dict(id=i, flags=0, raw=r, stored=None, hash=None) for i, r in sections],
+                                changed={i for i, _ in sections})
+
     def files_section(self, names):
         return struct.pack("<I", len(names)) + b"".join(struct.pack("<I", len(n.encode())) + n.encode() for n in names)
 
     def test_names_in_list_order(self):
         names = ["data/a-0002.bin", "data/a-0001.bin"]
-        self.assertEqual(K.data_files(list_file([(3, shaders_section([])), (6, self.files_section(names))])), names)
+        self.assertEqual(K.data_files(self.plain([(3, shaders_section([])), (6, self.files_section(names))])), names)
 
     def test_no_files_section(self):
-        self.assertEqual(K.data_files(list_file([(3, shaders_section([]))])), [])
+        self.assertEqual(K.data_files(self.plain([(3, shaders_section([]))])), [])
 
     def test_truncated_and_trailing_bytes(self):
         bad = self.files_section(["data/x.bin"])
         for raw in (bad[:-2], bad + b"\0", struct.pack("<I", 2) + bad[4:]):
             with self.assertRaises(K.FormatError):
-                K.data_files(list_file([(6, raw)]))
+                K.data_files(self.plain([(6, raw)]))
 
 if __name__ == "__main__":
     unittest.main()
