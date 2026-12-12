@@ -135,6 +135,23 @@ class Compose(Base):
         p = self.plan('APP0="%s"\nBIN=/b/native\nPKG=/other.pkg\nPKGFSD="%s"\nENV="NPS5_PKG=%s"\n' % (self.stubs, self.helper, self.pkg))
         self.assertEqual(p.env["NPS5_PKG"], self.pkg)
 
+    def test_folder_with_pkgfsd_set_is_fine(self):
+        p = self.plan('APP0="%s"\nBIN=/b/native\nPKGFSD="%s"\n' % (self.dump, self.helper))
+        self.assertEqual(p.source["mode"], "dir"); self.assertEqual(p.source["problems"], [])
+        self.assertFalse([w for w in p.warnings if "REFUSED" in w], p.warnings)
+
+    def test_package_with_pkgfsd_uses_the_package(self):
+        p = self.plan('APP0="%s"\nBIN=/b/native\nPKG="%s"\nPKGFSD="%s"\n' % (self.stubs, self.pkg, self.helper))
+        self.assertEqual(p.source["mode"], "pkg"); self.assertEqual(p.source["problems"], [])
+
+    def test_package_without_pkgfsd_is_a_clear_error(self):
+        p = self.plan('APP0="%s"\nBIN=/b/native\nPKG="%s"\n' % (self.stubs, self.pkg))
+        self.assertTrue(any("NPS5_PKG is set but NPS5_PKGFSD is not" in x for x in p.source["problems"]), p.source["problems"])
+
+    def test_stub_tree_with_only_pkgfsd_is_a_clear_error(self):
+        p = self.plan('APP0="%s"\nBIN=/b/native\nPKGFSD="%s"\n' % (self.stubs, self.helper))
+        self.assertTrue(any("needs both" in x for x in p.source["problems"]), p.source["problems"])
+
     def test_stub_tree_without_words_is_flagged_in_the_dry_run(self):
         p = self.plan('APP0="%s"\nBIN=/b/native\n' % self.stubs)
         self.assertTrue(p.source["problems"]); self.assertTrue(any("REFUSED at start" in w for w in p.warnings), p.warnings)

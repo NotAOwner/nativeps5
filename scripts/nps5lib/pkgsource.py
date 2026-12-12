@@ -79,6 +79,9 @@ def source_of(env, app0, game=None):
                             "package-backed file would read as its stub. Set PKG and PKGFSD in titles/<id>.env (or the ENV words), "
                             "or point GAME at the package file itself" % (app0, SEG))
         return dict(mode="dir", problems=problems, notes=notes)
+    if not pkg and helper and not stubs:                  # a game FOLDER with the package helper set (the profile's PKGFSD): the helper is unused
+        notes.append("NPS5_PKGFSD is set but the game is a folder (no package): the helper is not used")
+        return dict(mode="dir", problems=problems, notes=notes)
     if not pkg or not helper:
         a, b = ("NPS5_PKG", "NPS5_PKGFSD") if pkg else ("NPS5_PKGFSD", "NPS5_PKG")
         hint = ("; no %s helper was found beside the toolkit, in ps5recomp/bin or on PATH (or set PKGFSD)" % HELPER) if pkg else ""
