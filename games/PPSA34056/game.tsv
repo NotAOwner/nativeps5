@@ -8,6 +8,15 @@ name	Rayman Legends Retold
 engine	Snowdrop (Wwise 2022.1 and Havok 2023.2 linked into the eboot; Bink and WebM movie modules)
 graphics	AGC; FSR3 and PSSR upscaler modules, ray tracing shader modules present
 build	01.000.000	eboot=d12f8848fdbf6210	canon=1df437974d0217fa	size=160871800	sdk=0x12000000	fake-signed SELF, folder export
+# A second build of 01.000.000 (USER 12-12): a re-packaged fpkg (pubtools 2.79, param sdkVersion 0x04000000) whose packager patched the
+# eboot and sce_module PRXs for older firmware: proc/module param SDK 12.38 -> 4.31, six imports redirected to in-binary stubs that
+# return what our HLE returns (sceKernelIsTrinityMode 0, sceKernelGetOperationMode 2/0, sceAudioOut2Set3DLatency 0, trial flag 0, two
+# unnamed), sceKernelIsTrinityMode renamed to an unbound kernel NID (NPS5_UNRESOLVED_RET0: 0, as before), sceNetCtlGetInfo replaced
+# by an inline stub, the Wwise speaker layout 7.1.4 -> 7.1, one sceSaveDataMount3 argument -1 -> 0, 3 libc.prx sites. Same layout:
+# every program header is equal and every address-keyed word below (NPS5_TICK_MAXDT, NPS5_RY_FOG_INJECT, the recomp VP9/fog
+# replacements) sits in byte-identical bytes; the game data files are the same (sizes + sampled hashes of all 270 sdf files), so the
+# shader hashes, the list and every version-keyed row apply unchanged (raybuild2 12-12).
+build	01.000.000	eboot=d3600f63105125bb	canon=f0e0a60e91124d7c	size=160871556	sdk=0x04000000	re-packaged fpkg (firmware backport patches), package
 package	01.000.000
 lineage	bringup2	recomp=aae933f	first flips (150 s, no fault, ~400 flips at ~3 fps; frames still black: bindless heap images not enabled yet)
 stage	S0

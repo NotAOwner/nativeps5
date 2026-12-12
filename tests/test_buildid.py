@@ -350,6 +350,19 @@ class RunResolution(unittest.TestCase):
             self.verify("ee" * 32, os.path.dirname(self.fself))
         self.assertIn("another file", str(c.exception))
 
+    def test_two_builds_of_one_version(self):
+        # a re-packaged package of the same version: its patched eboot is another build (own canon=) with the same version
+        e2, ph2 = elf(seed=7)
+        repack = write(self.d, "repack/eboot.bin", self_of(e2, ph2, "5414f5ee"))
+        rows = self.rows + [("01.001", ident(repack)["sha256"][:16], ident(repack)["canon"][:16])]
+        self.assertEqual(self.verify(ident(repack)["sha256"], "/nowhere", rows=rows)["build"], "01.001")
+        self.assertEqual(self.verify(ident(self.retail)["sha256"], "/nowhere", rows=rows)["build"], "01.001")
+        unwrapped = write(self.d, "repack-elf/eboot.bin", e2)                  # another form of the second build, by content
+        info = self.verify(ident(unwrapped)["sha256"], os.path.dirname(unwrapped), rows=rows)
+        self.assertEqual((info["build"], info["canon"]), ("01.001", ident(repack)["canon"][:16]))
+        with self.assertRaises(RUN.Refuse):
+            self.verify(ident(repack)["sha256"], os.path.dirname(repack))     # without its row the second build is refused
+
     def test_rows_without_canon_behave_as_before(self):
         rows = [("01.001", self.rows[0][1], "")]
         with self.assertRaises(RUN.Refuse) as c:

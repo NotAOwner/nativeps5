@@ -179,6 +179,28 @@ class CheckTests(Base):
         errs, _ = self.check(game_tsv=GAME.replace("eboot=0123456789abcdef", "eboot=xyz"))
         self.assertTrue(self.has(errs, "eboot"))
 
+    def test_two_builds_of_one_version(self):
+        # a re-packaged package of the same content version (patched eboot, other canonical ID) is its own row with the same version
+        two = GAME.replace("build\t01.002\teboot=fedcba9876543210\n",
+                           "build\t01.002\teboot=fedcba9876543210\n"
+                           "build\t01.001\teboot=aaaaaaaaaaaaaaaa\tcanon=1111111111111111\n").replace(
+                           "eboot=0123456789abcdef\tsize=10", "eboot=0123456789abcdef\tcanon=2222222222222222\tsize=10")
+        errs, _ = self.check(game_tsv=two)
+        self.assertFalse(self.has(errs, "duplicate build version"), errs)
+        p = self.prof(game_tsv=two)
+        self.assertEqual(game.resolve_build(p, "aaaaaaaa"), ("01.001", "aaaaaaaaaaaaaaaa"))
+        self.assertEqual(game.resolve_build(p, None), ("01.001", "0123456789abcdef"))      # the package version names the first row
+        d1 = {k: v for k, v, _ in game.compose_env(p)}; d2 = {k: v for k, v, _ in game.compose_env(p, build="aaaaaaaa")}
+        self.assertEqual(d1, d2); self.assertIn("A_OLD", d2); self.assertNotIn("A_NEW", d2)  # build=<version> rows cover both builds
+        no_canon = two.replace("\tcanon=1111111111111111", "")
+        errs, _ = self.check(game_tsv=no_canon)
+        self.assertTrue(self.has(errs, "duplicate build version 01.001"), errs)
+        same_eboot = two.replace("eboot=aaaaaaaaaaaaaaaa", "eboot=0123456789abcdef")
+        errs, _ = self.check(game_tsv=same_eboot)
+        self.assertTrue(self.has(errs, "duplicate build version 01.001"), errs)
+        errs, _ = self.check(game_tsv=GAME.replace("build\t01.002", "build\t01.001").replace("package\t01.001", "package\t01.001"))
+        self.assertTrue(self.has(errs, "duplicate build version"), errs)                   # rows without canon= stay one per version
+
     def test_duplicate_single_key(self):
         errs, _ = self.check(game_tsv=GAME + "name\tSecond\n")
         self.assertTrue(self.has(errs, "may appear once"))
@@ -610,6 +632,25 @@ class Ppsa34056ProfileTests(unittest.TestCase):
         self.assertEqual(self.env().get("KYTY_DEPTH_COMPRESS_DISABLE_BIND"), "1")
         for tid in ("PPSA21567", "PPSA21564", "PPSA01325", "PPSA07631"):
             self.assertNotIn("KYTY_DEPTH_COMPRESS_DISABLE_BIND", self.env(tid))
+
+    def test_second_build_row(self):
+        # USER 12-12: the re-packaged fpkg of 01.000.000 (b1) is build d3600f63105125bb / canonical f0e0a60e91124d7c; same layout and
+        # data as the first build, so it composes exactly the same environment (every v1.5.2 fix, the address-keyed words included)
+        p = game.Profile(os.path.join(game.REPO, "games", self.TID))
+        rows = p.build_rows()
+        self.assertIn(("01.000.000", "d12f8848fdbf6210", "1df437974d0217fa"), rows)
+        self.assertIn(("01.000.000", "d3600f63105125bb", "f0e0a60e91124d7c"), rows)
+        self.assertEqual(p.one("package"), "01.000.000")
+        errs, _ = game.check_profile(p, game.load_schema())
+        self.assertEqual(errs, [])
+        self.assertEqual(game.resolve_build(p, None), ("01.000.000", "d12f8848fdbf6210"))
+        self.assertEqual(game.resolve_build(p, "f0e0a60e"), ("01.000.000", "d3600f63105125bb"))
+        e1 = {k: v for k, v, _ in game.compose_env(p, "kyty")}
+        e2 = {k: v for k, v, _ in game.compose_env(p, "kyty", build="d3600f63")}
+        self.assertEqual(e1, e2)
+        for k in ("NPS5_TICK_MAXDT", "NPS5_RY_FOG_INJECT", "KYTY_DEPTH_COMPRESS_DISABLE_BIND", "KYTY_TEXCACHE_FORMAT_SEPARATE",
+                  "KYTY_PS_INPUT_STANDIN_ONLY", "ASTROHYBRID_CACHE_TITLE_ID"):
+            self.assertIn(k, e2)
 
     def test_compile_stats_line_for_the_shader_gate(self):
         # shadergate proves 0 live compiles from the "[kk-archive] stats" line, which KosmicKrisp prints only with KK_COMPILE_STATS

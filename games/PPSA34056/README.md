@@ -6,6 +6,9 @@ run with the Kyty back end; not every level has been played through, and the kno
 
 - **Version:** 01.000.000. Every dump form of that version works the same: its folder or its `.pkg`, with a SELF, fake-signed SELF or
   ELF eboot ([titles/README.md](../../titles/README.md)).
+  Two builds of 01.000.000 are known and both are supported: the release package (build `d12f8848fdbf6210`, canonical
+  `1df437974d0217fa`) and a re-packaged package whose eboot the packager patched for older firmware (build `d3600f63105125bb`,
+  canonical `f0e0a60e91124d7c`). The two have the same code layout and the same data files, so every setting below applies to both.
 - **Back end:** `kyty` (KytyPS5's renderer on KosmicKrisp). Snowdrop engine, AGC graphics.
 - **Picture:** the profile starts the game with two of its own options: `-noraytracing` (no ray tracing: the BVH build and the
   ray-traced lighting and shadow passes are not run; the profile fills the GI and fog inputs those passes would write) and `-1080p`

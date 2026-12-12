@@ -369,7 +369,13 @@ def check_profile(p, schema):
     pk = p.one("package")
     if pk and builds and pk not in [b[0] for b in builds]:
         E("game.tsv", None, "package %s is not a build row (%s)" % (pk, ", ".join(b[0] for b in builds)))
-    if len({b[0] for b in builds}) != len(builds): E("game.tsv", None, "duplicate build version")
+    # One content version may have more than one build (a re-packaged package of the same version whose eboot the packager
+    # patched, so its canonical ID differs): each such row needs its own eboot= and canon=, so `nps5 run` names the build
+    # and the version-keyed rows (cache app_ver, package, build=<version>) cover every build of that version.
+    for ver in sorted({b[0] for b in builds}):
+        same = [r for r in p.build_rows() if r[0] == ver]
+        if len(same) > 1 and (not all(eb and cn for _v, eb, cn in same) or len({eb for _v, eb, _c in same}) != len(same)):
+            E("game.tsv", None, "duplicate build version %s: a second build of one version needs its own eboot= and canon= on every row of that version" % ver)
     cns = [c for _v, _e, c in p.build_rows() if c]
     if len(set(cns)) != len(cns): E("game.tsv", None, "two build rows share one canon= (one build, one row)")
     # forbidden env hit by the profile's own rows
